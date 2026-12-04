@@ -1,0 +1,86 @@
+import json
+from datetime import datetime, timezone
+
+import pytest
+
+from backend import call_log
+from backend.env import PROJECT_ROOT
+
+MODEL = "claude-opus-5-5"
+NOW = datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def log(tmp_path, monkeypatch):
+    monkeypatch.setenv(call_log.CAP_ENV, "5")
+    return tmp_path / "calls.jsonl"
+
+
+def entry(ts, cost, response_model=MODEL):
+    return {"ts": ts, "cost_usd": cost, "response_model": response_model}
+
+
+def test_append_writes_one_json_line_per_entry(log):
+    call_log.append(entry("2026-12-04T10:00:00+00:00", 0.1), log)
+    call_log.append(entry("2026-12-04T11:00:00+00:00", 0.2), log)
+    lines = log.read_text(encoding="utf-8").splitlines()
+    assert [json.loads(line)["cost_usd"] for line in lines] == [0.1, 0.2]
+
+
+def test_empty_log_spends_zero(log):
+    assert call_log.spent_today(NOW, log) == 0
+    assert call_log.check_cap(NOW, MODEL, 16_000, log) is None
+
+
+def test_other_utc_days_are_ignored(log):
+    call_log.append(entry("2026-12-03T23:59:59+00:00", 4.0), log)
+    call_log.append(entry("2026-12-04T00:00:01+00:00", 0.5), log)
+    assert call_log.spent_today(NOW, log) == pytest.approx(0.5)
+
+
+def test_refused_when_worst_case_would_exceed_cap(log):
+    call_log.append(entry("2026-12-04T09:00:00+00:00", 4.80), log)
+    reason = call_log.check_cap(NOW, MODEL, 16_000, log)  # worst case $0.32
+    assert reason and "would be exceeded" in reason
+    assert call_log.check_cap(NOW, MODEL, 1_000, log) is None  # worst case $0.02
+
+
+@pytest.mark.parametrize("value", [None, "", "abc", "0", "-1"])
+def test_refused_when_cap_missing_or_not_positive(log, monkeypatch, value):
+    if value is None:
+        monkeypatch.delenv(call_log.CAP_ENV)
+    else:
+        monkeypatch.setenv(call_log.CAP_ENV, value)
+    reason = call_log.check_cap(NOW, MODEL, 1_000, log)
+    assert reason and call_log.CAP_ENV in reason
+
+
+def test_unknown_cost_today_fails_closed(log):
+    call_log.append(entry("2026-12-04T09:00:00+00:00", None, "claude-opus-4-8"), log)
+    reason = call_log.check_cap(NOW, MODEL, 1_000, log)
+    assert reason and "unknown cost" in reason
+
+
+def test_blocked_or_errored_entries_do_not_fail_closed(log):
+    call_log.append(entry("2026-12-04T09:00:00+00:00", None, response_model=None), log)
+    assert call_log.check_cap(NOW, MODEL, 1_000, log) is None
+
+
+def test_default_log_path_is_under_project_root(tmp_path, monkeypatch):
+    monkeypatch.delenv(call_log.LOG_ENV, raising=False)
+    monkeypatch.chdir(tmp_path)
+    assert call_log.log_path() == PROJECT_ROOT / "var" / "model_calls.jsonl"
+
+
+def test_relative_env_log_path_resolves_against_root(tmp_path, monkeypatch):
+    monkeypatch.setenv(call_log.LOG_ENV, "var/other.jsonl")
+    monkeypatch.chdir(tmp_path)
+    assert call_log.log_path() == PROJECT_ROOT / "var" / "other.jsonl"
+    absolute = tmp_path / "abs.jsonl"
+    monkeypatch.setenv(call_log.LOG_ENV, str(absolute))
+    assert call_log.log_path() == absolute
+
+
+def test_unpriced_model_cannot_be_checked(log):
+    reason = call_log.check_cap(NOW, "claude-unknown", 1_000, log)
+    assert reason and "No price" in reason

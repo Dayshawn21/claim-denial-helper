@@ -7,4 +7,18 @@
 > finding is `open` or `fixed`, then archives resolved findings with the work
 > and resets this file.
 
-_No findings recorded. `/audit` appends findings here when it finds them._
+### F-03 [P3] open - A malformed call log line makes every call raise before logging
+
+**File:** backend/call_log.py:36
+**Found:** 2026-12-04 by /audit (scope: current; lens: quality; independent review)
+**Why it matters:** `_entries_on` parses every line with `json.loads` and indexes `e["ts"]` with no guard. A partial trailing line (for example a process killed mid-write) or a hand-edited entry makes `check_cap` raise `JSONDecodeError`/`KeyError`, so `call_model` raises instead of returning a `CallResult`, and nothing is logged, for every call until someone repairs the file by hand. Reproduced locally with a truncated second line. Spend stays safe (it fails closed), so this is low severity, but it breaks the "every outcome returns a result and is logged" contract with an unhelpful error.
+**Suggested fix:** In `check_cap`, treat an unreadable log as a cap refusal with a clear reason (for example "Call log is unreadable at line N; live calls are disabled") so the wrapper still returns `blocked_by_cap` and logs. Add a test with a truncated line. No current requirement is lost.
+**Resolution:**
+
+### F-04 [P3] open - Unattributed fallback iterations are priced at the serving model's rate
+
+**File:** backend/pricing.py:44
+**Found:** 2026-12-04 by /audit (scope: current; lens: quality; independent review)
+**Why it matters:** `cost_usd` prices an iteration with no `model` at `response.model`. In a fallback-served response, `response.model` is the fallback model, while the SDK documents that the declined requested-model hop is a `message` entry (whose `model` is optional). That hop would be charged at the fallback's rate. Not reachable today because only `claude-opus-5-5` is priced, so any fallback model yields `None` and the day fails closed; it becomes a silent mis-costing as soon as a second model is added to `PRICES`.
+**Suggested fix:** Pass the requested model (`MODEL`) as the default for iterations that do not name a model, keeping `response.model` only for the iteration-less case, and adjust `test_iterations_summed_per_model`. No current requirement is lost.
+**Resolution:**

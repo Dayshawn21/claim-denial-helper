@@ -88,8 +88,14 @@ explicit-only `autopilot` and `continuous`.
 Python backend with a local virtualenv in `.venv/` (Windows paths shown; use
 `.venv/bin/python` on macOS/Linux).
 
-- Setup: `python -m venv .venv` then `.venv/Scripts/python -m pip install "pytest>=8"`
-- Test: `.venv/Scripts/python -m pytest`
+- Setup: `python -m venv .venv` then `.venv/Scripts/python -m pip install "anthropic>=2.17.0" "pytest>=8"`
+- Test: `.venv/Scripts/python -m pytest` (no live API calls)
+- Secrets and local settings: copy `.env.example` to `.env` (git-ignored); shell variables win
+- Live smoke call (costs money, run only with approval): `.venv/Scripts/python scripts/smoke_call.py`
+
+Model calls go through `backend/llm.py`. They are refused unless
+`CDH_DAILY_SPEND_CAP_USD` is set, and logged to `var/model_calls.jsonl`
+(override with `CDH_CALL_LOG`).
 
 No dev server, build, lint or Verify command yet: the FastAPI app and the Next.js
 frontend are not scaffolded. Add them here when they land.
