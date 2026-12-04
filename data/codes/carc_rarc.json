@@ -1,0 +1,44 @@
+{
+  "_note": "Short paraphrases written for this project, not the official X12 code text. The official CARC/RARC lists are maintained by X12 (https://x12.org/codes); check X12's terms before adding official text or a larger list.",
+  "group_codes": {
+    "CO": {
+      "label": "Contractual Obligation",
+      "responsibility": "Provider (per remittance)"
+    },
+    "PR": {
+      "label": "Patient Responsibility",
+      "responsibility": "Patient (per remittance)"
+    },
+    "OA": {
+      "label": "Other Adjustment",
+      "responsibility": "Neither party assigned (per remittance)"
+    },
+    "PI": {
+      "label": "Payer Initiated Reduction",
+      "responsibility": "Provider (per remittance)"
+    }
+  },
+  "carc": {
+    "16": {
+      "paraphrase": "The claim is missing information or has a submission or billing error."
+    },
+    "50": {
+      "paraphrase": "The payer judged the service not medically necessary."
+    },
+    "151": {
+      "paraphrase": "The payer judged that the information submitted does not support this many services or units."
+    }
+  },
+  "rarc": {
+    "M76": {
+      "paraphrase": "A diagnosis is missing, incomplete or invalid."
+    },
+    "MA130": {
+      "paraphrase": "The claim is unprocessable because information is incomplete or invalid. It has no appeal rights; correct it and submit it again.",
+      "criterion_id": "CODE.RARC.MA130"
+    },
+    "N115": {
+      "paraphrase": "The decision was based on a Local Coverage Determination."
+    }
+  }
+}

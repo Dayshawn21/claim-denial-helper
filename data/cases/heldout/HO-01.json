@@ -1,0 +1,217 @@
+{
+  "synthetic": true,
+  "payer_id": "original_medicare",
+  "patient": {
+    "synthetic_id": "SYN-PT-0101",
+    "display_name": "Synthetic Patient 0101",
+    "age": 67,
+    "sex": "M"
+  },
+  "provider": {
+    "name": "Desert Ridge Spine & Pain (fictional)",
+    "state": "AZ"
+  },
+  "claim": {
+    "claim.date_of_service": {
+      "label": "Date of service",
+      "documented": true,
+      "value": "2026-10-06"
+    },
+    "claim.place_of_service": {
+      "label": "Place of service",
+      "documented": true,
+      "value": "11"
+    },
+    "claim.lines": {
+      "label": "Claim lines",
+      "documented": true,
+      "value": [
+        {
+          "cpt": "64479",
+          "units": 1,
+          "modifiers": [
+            "RT"
+          ],
+          "billed": 680.0
+        }
+      ]
+    },
+    "claim.icd10": {
+      "label": "Diagnosis codes on claim",
+      "documented": true,
+      "value": [
+        "M50.122"
+      ]
+    }
+  },
+  "remit": {
+    "remit.notice_date": {
+      "label": "Remittance notice date",
+      "documented": true,
+      "value": "2026-10-26"
+    },
+    "remit.documented_receipt_date": {
+      "label": "Documented date of actual receipt",
+      "documented": false,
+      "value": null
+    },
+    "remit.group_code": {
+      "label": "Group code",
+      "documented": true,
+      "value": "CO"
+    },
+    "remit.carc": {
+      "label": "Claim adjustment reason code",
+      "documented": true,
+      "value": "50"
+    },
+    "remit.rarc": {
+      "label": "Remittance advice remark codes",
+      "documented": true,
+      "value": [
+        "N115"
+      ]
+    },
+    "remit.paid_amount": {
+      "label": "Paid amount",
+      "documented": true,
+      "value": 0.0
+    }
+  },
+  "record": {
+    "rec.dx.clinical": {
+      "label": "Clinical diagnosis",
+      "documented": true,
+      "value": "Right C6 radiculopathy due to C5-C6 disc disorder",
+      "source": {
+        "document": "Spine clinic visit note",
+        "date": "2026-09-28"
+      }
+    },
+    "rec.exam.findings": {
+      "label": "Exam findings",
+      "documented": true,
+      "value": "Positive Spurling test on the right; decreased sensation in the right C6 dermatome; right biceps reflex diminished",
+      "source": {
+        "document": "Spine clinic visit note",
+        "date": "2026-09-28"
+      }
+    },
+    "rec.imaging.report": {
+      "label": "Imaging",
+      "documented": true,
+      "value": {
+        "modality": "MRI cervical spine without contrast",
+        "finding": "Right foraminal disc protrusion at C5-C6 with moderate right foraminal narrowing",
+        "concordant_with_exam": true
+      },
+      "source": {
+        "document": "Radiology report",
+        "date": "2026-08-10"
+      }
+    },
+    "rec.pain.onset_date": {
+      "label": "Pain onset date",
+      "documented": true,
+      "value": "2026-06-20",
+      "source": {
+        "document": "Spine clinic intake note",
+        "date": "2026-07-02"
+      }
+    },
+    "rec.pain.baseline_scale": {
+      "label": "Baseline pain scale",
+      "documented": true,
+      "value": {
+        "scale": "NRS",
+        "score": 7,
+        "max": 10
+      },
+      "source": {
+        "document": "Spine clinic visit note",
+        "date": "2026-09-28"
+      }
+    },
+    "rec.function.baseline_scale": {
+      "label": "Baseline function scale",
+      "documented": true,
+      "value": {
+        "scale": "NDI",
+        "score": 44,
+        "unit": "percent"
+      },
+      "source": {
+        "document": "Spine clinic visit note",
+        "date": "2026-09-28"
+      }
+    },
+    "rec.conservative_care": {
+      "label": "Noninvasive conservative care",
+      "documented": true,
+      "value": [
+        {
+          "modality": "Physical therapy, 2 visits per week",
+          "start_date": "2026-07-27",
+          "end_date": "2026-09-21",
+          "outcome": "No meaningful improvement"
+        },
+        {
+          "modality": "Meloxicam 15 mg daily",
+          "start_date": "2026-07-27",
+          "end_date": "2026-09-21",
+          "outcome": "No meaningful relief"
+        }
+      ],
+      "source": {
+        "document": "Physical therapy discharge summary",
+        "date": "2026-09-21"
+      }
+    },
+    "rec.procedure": {
+      "label": "Procedure performed",
+      "documented": true,
+      "value": {
+        "approach": "transforaminal",
+        "region": "cervical",
+        "laterality": "right",
+        "levels": [
+          "C5-C6 foramen (C6 root)"
+        ],
+        "guidance": "fluoroscopy with contrast"
+      },
+      "source": {
+        "document": "Procedure note",
+        "date": "2026-10-06"
+      }
+    },
+    "rec.rehab.program": {
+      "label": "Rehabilitation program",
+      "documented": true,
+      "value": "Home exercise program continued alongside the injection",
+      "source": {
+        "document": "Procedure note",
+        "date": "2026-10-06"
+      }
+    },
+    "rec.prior_esi": {
+      "label": "Prior ESI sessions in this region, past 12 months",
+      "documented": true,
+      "value": {
+        "sessions": 0
+      }
+    }
+  },
+  "case_id": "HO-01",
+  "split": "heldout",
+  "title": "Cervical TFESI, eight weeks of failed conservative care",
+  "claim_id": "SYN-CLM-HO-01",
+  "label": {
+    "expected_action": "appeal",
+    "expected_criterion_id": "L39240.CI.1.c",
+    "expected_field_ids": [
+      "rec.conservative_care",
+      "rec.pain.onset_date"
+    ],
+    "note": "All Covered Indications 1 requirements documented."
+  }
+}

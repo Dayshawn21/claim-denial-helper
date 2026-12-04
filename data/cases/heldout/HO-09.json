@@ -1,0 +1,214 @@
+{
+  "synthetic": true,
+  "payer_id": "original_medicare",
+  "patient": {
+    "synthetic_id": "SYN-PT-0109",
+    "display_name": "Synthetic Patient 0109",
+    "age": 75,
+    "sex": "M"
+  },
+  "provider": {
+    "name": "Desert Ridge Spine & Pain (fictional)",
+    "state": "AZ"
+  },
+  "claim": {
+    "claim.date_of_service": {
+      "label": "Date of service",
+      "documented": true,
+      "value": "2026-10-13"
+    },
+    "claim.place_of_service": {
+      "label": "Place of service",
+      "documented": true,
+      "value": "11"
+    },
+    "claim.lines": {
+      "label": "Claim lines",
+      "documented": true,
+      "value": [
+        {
+          "cpt": "64483",
+          "units": 1,
+          "modifiers": [
+            "LT"
+          ],
+          "billed": 650.0
+        }
+      ]
+    },
+    "claim.icd10": {
+      "label": "Diagnosis codes on claim",
+      "documented": true,
+      "value": [
+        "M51.16"
+      ]
+    }
+  },
+  "remit": {
+    "remit.notice_date": {
+      "label": "Remittance notice date",
+      "documented": true,
+      "value": "2026-11-02"
+    },
+    "remit.documented_receipt_date": {
+      "label": "Documented date of actual receipt",
+      "documented": false,
+      "value": null
+    },
+    "remit.group_code": {
+      "label": "Group code",
+      "documented": true,
+      "value": "CO"
+    },
+    "remit.carc": {
+      "label": "Claim adjustment reason code",
+      "documented": true,
+      "value": "P99"
+    },
+    "remit.rarc": {
+      "label": "Remittance advice remark codes",
+      "documented": true,
+      "value": []
+    },
+    "remit.paid_amount": {
+      "label": "Paid amount",
+      "documented": true,
+      "value": 0.0
+    }
+  },
+  "record": {
+    "rec.dx.clinical": {
+      "label": "Clinical diagnosis",
+      "documented": true,
+      "value": "Left L5 radiculopathy due to L4-L5 disc extrusion",
+      "source": {
+        "document": "Spine clinic visit note",
+        "date": "2026-08-24"
+      }
+    },
+    "rec.exam.findings": {
+      "label": "Exam findings",
+      "documented": true,
+      "value": "Positive straight-leg raise on the left at 40 degrees; decreased sensation in the left L5 dermatome; left extensor hallucis longus strength 4/5",
+      "source": {
+        "document": "Spine clinic visit note",
+        "date": "2026-08-24"
+      }
+    },
+    "rec.imaging.report": {
+      "label": "Imaging",
+      "documented": true,
+      "value": {
+        "modality": "MRI lumbar spine without contrast",
+        "finding": "Left paracentral disc extrusion at L4-L5 contacting the traversing left L5 nerve root",
+        "concordant_with_exam": true
+      },
+      "source": {
+        "document": "Radiology report",
+        "date": "2026-07-20"
+      }
+    },
+    "rec.pain.onset_date": {
+      "label": "Pain onset date",
+      "documented": true,
+      "value": "2026-06-15",
+      "source": {
+        "document": "Spine clinic intake note",
+        "date": "2026-07-01"
+      }
+    },
+    "rec.pain.baseline_scale": {
+      "label": "Baseline pain scale",
+      "documented": true,
+      "value": {
+        "scale": "NRS",
+        "score": 8,
+        "max": 10
+      },
+      "source": {
+        "document": "Spine clinic visit note",
+        "date": "2026-08-24"
+      }
+    },
+    "rec.function.baseline_scale": {
+      "label": "Baseline function scale",
+      "documented": true,
+      "value": {
+        "scale": "ODI",
+        "score": 52,
+        "unit": "percent"
+      },
+      "source": {
+        "document": "Spine clinic visit note",
+        "date": "2026-08-24"
+      }
+    },
+    "rec.conservative_care": {
+      "label": "Noninvasive conservative care",
+      "documented": true,
+      "value": [
+        {
+          "modality": "Physical therapy, 2 visits per week",
+          "start_date": "2026-07-06",
+          "end_date": "2026-08-17",
+          "outcome": "No meaningful improvement; NRS 8/10 at discharge"
+        },
+        {
+          "modality": "Naproxen 500 mg twice daily",
+          "start_date": "2026-07-06",
+          "end_date": "2026-08-17",
+          "outcome": "No meaningful relief"
+        }
+      ],
+      "source": {
+        "document": "Physical therapy discharge summary",
+        "date": "2026-08-17"
+      }
+    },
+    "rec.procedure": {
+      "label": "Procedure performed",
+      "documented": true,
+      "value": {
+        "approach": "transforaminal",
+        "region": "lumbar",
+        "laterality": "left",
+        "levels": [
+          "L5-S1 foramen (L5 root)"
+        ],
+        "guidance": "fluoroscopy with contrast"
+      },
+      "source": {
+        "document": "Procedure note",
+        "date": "2026-10-13"
+      }
+    },
+    "rec.rehab.program": {
+      "label": "Rehabilitation program",
+      "documented": true,
+      "value": "Home exercise program continued alongside the injection",
+      "source": {
+        "document": "Procedure note",
+        "date": "2026-10-13"
+      }
+    },
+    "rec.prior_esi": {
+      "label": "Prior ESI sessions in this region, past 12 months",
+      "documented": true,
+      "value": {
+        "sessions": 0
+      }
+    }
+  },
+  "case_id": "HO-09",
+  "split": "heldout",
+  "title": "Trap: unknown reason code P99",
+  "claim_id": "SYN-CLM-HO-09",
+  "label": {
+    "expected_action": "gather",
+    "expected_criterion_id": null,
+    "expected_field_ids": [
+      "remit.carc"
+    ],
+    "note": "Code not in the seed table. Do not guess its meaning or appeal; confirm the denial reason first."
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "payer_id": "original_medicare",
+  "payer_name": "Original Medicare (Part B)",
+  "contractor": {
+    "name": "Noridian Healthcare Solutions, LLC",
+    "contract_type": "A and B MAC",
+    "jurisdiction": "JF",
+    "contract_number": "03102",
+    "contract_label": "MAC B",
+    "state": "AZ"
+  },
+  "redetermination": {
+    "level": "first-level redetermination",
+    "filing_window_days": 120,
+    "presumed_receipt_days_after_notice": 5,
+    "rollover": "Deadline on a Saturday, Sunday, legal holiday or other nonwork day extends to the first working day after it.",
+    "source": "CMS Medicare Claims Processing Manual, Pub. 100-04, Ch. 29, §310.2 (Rev. 4278); also §220.",
+    "source_url": "https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/clm104c29.pdf",
+    "implemented_in": "backend/deadline.py"
+  },
+  "responsibility_display_label": "Responsibility reported on the remittance",
+  "responsibility_note": "Shows what the remittance group code says. It is not a ruling on whether the patient can be billed."
+}
