@@ -1,51 +1,96 @@
 # Project Plan
 
-> One of the two planning docs you provide. Use as much detail as the project
-> needs, including rationale, constraints, examples, edge cases, and explicit
-> exclusions that should guide later feature work. Draft it directly, develop it
-> through any AI conversation, or optionally run `/discovery` for a guided deep
-> planning session. The content is always yours to direct. When it is filled in,
-> run `/overview` to generate the project overview from this plus `build-plan.md`.
+> Adopted from `KICKOFF.md`, which stays the full brief. This file is the summary
+> the Blueprint workflow reads. When the two disagree, `KICKOFF.md` wins.
 
 ## 1. Problem - What problem are we solving?
 
-Add the problem that this project solves and its main purpose
+Billing staff facing a claim denial have to decide whether to correct the claim,
+gather more documentation, or appeal. Claim Denial Helper helps billing staff decide
+whether to correct a claim, gather documentation, or appeal. It shows the evidence
+behind that decision and drafts an appeal for human review when the record supports one.
+
+v1 is a small, honest portfolio project: one working demo, one small held-out eval,
+and one easy way to see it.
 
 ## 2. Users - Who is this for?
 
-What kind of users are you focusing on? eg. new programmers, college students, single people
+- **Billing staff** reviewing medical-necessity denials (the product's intended user).
+- **Reviewers of the portfolio** (hiring managers) who open the public replay, click
+  cited evidence, and read the results table.
 
 ## 3. Features - What does the MVP need?
 
-High level list of features. One line each, don't go into deep detail
+- Recommend one action per denial: `correct`, `gather` or `appeal`.
+- Cite the policy criterion id and case-record field ids behind the recommendation;
+  every cited item is clickable and shows its stored value.
+- Draft an appeal letter only when the record supports one; otherwise ask a specific
+  question about the missing documentation.
+- Render every factual sentence in code from stored values; block any draft whose
+  prose contains a number, date or duration not among the cited values. Re-check
+  edits at approval and export.
+- Compute the redetermination deadline in code (Ch. 29 §310.2), or report the missing date.
+- Show "Responsibility reported on the remittance" from the CARC group code.
+- Held-out eval: one pytest command writes a markdown results table with counts
+  ("X of Y") for action and evidence, plus one line per miss.
+- Public replay of saved runs: case picker, no free text, labeled "saved run" with
+  model id, effort and generation cost. Free-text intake only locally behind a flag.
+
+Out of v1: 835/EDI parsing, multiple payers, audit log, eval dashboard, Langfuse,
+role-based access, a public "re-run live" button.
 
 ## 4. Data - What are we storing?
 
-List of data that will be stored eg. users, products, stats
+- **Policy chunks** - LCD L39240 (R5) and billing article A58993 (R6), Noridian JF,
+  one chunk per criterion with contractor, jurisdiction, document id, version,
+  effective and end dates. Filtered to the version in effect on the date of service.
+- **Payer rule** - Original Medicare, contractor, redetermination parameters.
+- **Codes** - the few CARC/RARC/group codes the cases use, as paraphrases.
+- **Cases** - synthetic claim, remittance and record fields with stable ids; dev pair
+  plus 13 labeled held-out cases.
+- **Saved runs** - model output, rendered facts, check results, and per-call logs
+  (`response.model`, effort, fallback used, input/output tokens, cost).
+
+Synthetic data only. No real PHI anywhere: repo, database, traces or demo.
 
 ## 5. Tech - What stack are we using?
 
-The stack this project will use eg. Next.js, Neon Postgres, ShadCN UI, Claude Haiku for content generation
+- **Backend:** Python + FastAPI. Built so far: `backend/deadline.py` (stdlib only).
+- **Database:** Postgres; pgvector only if retrieval outgrows plain keyword search.
+- **Frontend:** Next.js (not scaffolded yet).
+- **Model:** `claude-opus-5-5` via the official `anthropic` Python SDK. Thinking always
+  on, `output_config.effort` set explicitly, structured outputs (`output_config.format`)
+  or `strict: true` tools with `tool_choice: auto` (forced tool choice returns 400).
+  Server-side fallback beta (`server-side-fallback-2026-07-01`, `fallbacks: "default"`).
+  Check `stop_reason` before reading content.
+- **Tests:** pytest.
 
 ## 6. Monetize - How will this make money?
 
-Explain how you plan to make money. eg. Ads, memberships, etc
+It won't. This is a résumé/portfolio project.
 
 ## 7. UI/UX - How should this look and feel?
 
-Describe the look and feel. Add examples if you want
+A review screen: recommendation, deadline and responsibility up top; cited evidence
+as clickable items that show the stored value and source; the A/B pair makes it
+obvious why the recommendation changes. Saved-run label with model id, effort and cost.
+
+> TODO (confirm): visual style, any reference designs.
 
 ## 8. Deployment - Where and how will this ship?
 
-Target host if known, such as Render or Vercel. Include app type, build command,
-start command or output directory, env vars by name, database or storage needs,
-workers or cron jobs, health check path, and domain notes if you know them.
+Public site is a static-feeling replay of saved results; no live generation is exposed.
+
+> TODO (confirm): host for the Next.js replay (for example Vercel) and whether the
+> public replay needs the FastAPI/Postgres backend at all or can read exported JSON.
+
+Env vars by name (local only): `ANTHROPIC_API_KEY`, `DATABASE_URL`, a daily spend cap
+setting, and the local free-text intake flag.
 
 ## 9. Usage model and constraints (optional)
 
-Record only what is known and relevant: expected user count and approximate scale;
-local, internal, or internet-facing operation; trusted or adversarial users;
-single-tenant or multi-tenant use when applicable; required security, compliance,
-availability, or audit constraints; and explicit non-requirements. Leave this
-section unanswered when those facts are not established. Unknown does not mean
-enterprise, hostile, multi-tenant, or single-user.
+- Public demo is internet-facing but read-only: no free text, no writes to the database.
+  Any editing is off or kept in browser state.
+- Live generation runs only locally, behind a daily spend cap, logged from the first call.
+- Synthetic data only; no PHI.
+- The model never computes dates or renders facts; code does both.

@@ -1,22 +1,21 @@
 # Build Plan
 
-List the features that make up your project, high level and in rough build order.
-Keep each item to one line; the details come later in `/feature`.
-
-Plain bullets are fine. When both planning docs are ready, run `/overview`.
-It adds tracking numbers and checkboxes to your feature list before generating
-the project overview.
-
-Run `/feature` to spec the next unchecked item, or `/feature 2` to pick one.
-Keep completed items checked and append new features as the project grows.
-Do not renumber completed features; their archived specs refer to those IDs.
-
-Scaffolding the app and prototyping its look are pre-build steps, not features.
-Start with your first real slice of functionality.
+Follows the build order in `KICKOFF.md`. Run `/feature` to spec the next unchecked
+item. Do not renumber completed features.
 
 ## Your features
 
-Replace these examples with your own features:
+- [x] 1. **Seed data** - L39240/A58993 policy chunks, payer rule, codes, dev pair (A/B differ in one fact), 13 labeled held-out cases, validation tests
+- [x] 2. **Redetermination deadline** - pure Python per Ch. 29 §310.2 with observed federal holidays, the five required tests
+- [ ] 3. **Model call wrapper** - Opus 5.5 with thinking and explicit effort, fallback beta, stop_reason/refusal handling, per-call logging, daily spend cap
+- [ ] 4. **Decision call on the dev pair** - structured output: action, criterion id, field ids, short connecting prose; developed only on DEV-A/DEV-B
+- [ ] 5. **Code-rendered facts and prose check** - facts rendered from stored values; block prose numbers/dates/durations not among cited values; re-check at approval and export ("six weeks" to "six months" regression)
+- [ ] 6. **Repeatability check** - 5 runs of each dev case agree on the decision
+- [ ] 7. **Storage and API** - FastAPI + Postgres for cases, policy chunks filtered by date of service, saved runs; responsibility from group code
+- [ ] 8. **Review screen** - Next.js view with recommendation, deadline, responsibility and clickable cited evidence
+- [ ] 9. **Held-out eval** - one pytest command, run once, markdown results table with counts and one line per miss
+- [ ] 10. **Public replay** - case picker over saved runs labeled with model id, effort and cost; no free text; local free-text intake behind a flag
+- [ ] 11. **README and walkthrough** - results table at the top, 60-second video, résumé bullet filled with real numbers
 
-- [ ] 1. **Feature one** - description
-- [ ] 2. **Feature two** - description
+> TODO (confirm): items 3-6 split KICKOFF's single "decision call plus code-rendered
+> facts" step into four slices, and item 7 is new (KICKOFF names the stack but no step for it).

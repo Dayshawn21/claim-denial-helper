@@ -21,6 +21,7 @@ KICKOFF.md   Project brief
 ## Run the tests
 
 ```
-pip install -e ".[dev]"
-python -m pytest
+python -m venv .venv
+.venv/Scripts/python -m pip install "pytest>=8"   # macOS/Linux: .venv/bin/python
+.venv/Scripts/python -m pytest
 ```

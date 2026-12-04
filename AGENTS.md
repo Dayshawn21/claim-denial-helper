@@ -13,7 +13,11 @@ for optional tool settings.
 
 ## What this is
 
-A description of your project and the problem it solves.
+Claim Denial Helper helps billing staff decide whether to correct a claim, gather
+documentation, or appeal. It shows the evidence behind that decision and drafts an
+appeal for human review when the record supports one. Résumé/portfolio project:
+Original Medicare, one LCD (L39240, Noridian JF), synthetic data only. The full
+brief and hard rules are in `KICKOFF.md`.
 
 This project is built with the **AI Blueprint**, a workflow layer, not an
 app skeleton. To start a new project, scaffold the app first in an empty folder
@@ -81,17 +85,14 @@ explicit-only `autopilot` and `continuous`.
 
 ## Commands
 
-<!-- blueprint:onboarding-required -->
-For a standard Next.js project. Change or remove if you're using something else.
+Python backend with a local virtualenv in `.venv/` (Windows paths shown; use
+`.venv/bin/python` on macOS/Linux).
 
-- Dev server: `npm run dev` (http://localhost:3000)
-- Build: `npm run build`
-- Production server: `npm run start`
-- Lint: `npm run lint`
+- Setup: `python -m venv .venv` then `.venv/Scripts/python -m pip install "pytest>=8"`
+- Test: `.venv/Scripts/python -m pytest`
 
-Testing is opt-in. If this project does not already have a unit test runner, run
-`/tests` or `$tests` to add one and update this section with the real test
-commands.
+No dev server, build, lint or Verify command yet: the FastAPI app and the Next.js
+frontend are not scaffolded. Add them here when they land.
 
 Browser testing is also opt-in. Run `/tests browser` or `$tests browser` to add
 or normalize a browser harness and document its exact command as `Browser
