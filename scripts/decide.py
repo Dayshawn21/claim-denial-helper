@@ -31,9 +31,18 @@ def save_run(result: dict, effort: str, now: datetime, runs_dir: Path = RUNS_DIR
            "effort": effort, "response_model": call.get("response_model"),
            "cost_usd": call.get("cost_usd"), "ts": now.isoformat()}
     runs_dir.mkdir(parents=True, exist_ok=True)
-    path = runs_dir / f"{result['case_id']}-{now.strftime('%Y%m%dT%H%M%SZ')}.json"
-    path.write_text(json.dumps(run, indent=2, default=date.isoformat) + "\n", encoding="utf-8")
-    return path
+    text = json.dumps(run, indent=2, default=date.isoformat) + "\n"
+    stem = f"{result['case_id']}-{now.strftime('%Y%m%dT%H%M%SZ')}"
+    n = 1
+    while True:
+        path = runs_dir / (f"{stem}.json" if n == 1 else f"{stem}-{n}.json")
+        try:
+            # "x" never replaces a saved run; same-second runs get -2, -3, ...
+            with path.open("x", encoding="utf-8") as f:
+                f.write(text)
+            return path
+        except FileExistsError:
+            n += 1
 
 
 def print_review(review: dict) -> None:

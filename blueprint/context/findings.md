@@ -55,13 +55,13 @@
 **Suggested fix:** Compute in code, for each code in `claim.icd10`, whether the active article lists it, and add the result to `derived_by_code`. Add a test for a covered and an uncovered code.
 **Resolution:**
 
-### F-11 [P2] open - Two runs in the same second overwrite each other
+### F-11 [P2] fixed - Two runs in the same second overwrite each other
 
 **File:** scripts/decide.py:34
 **Found:** 2026-12-05 by external review of features 1-5 (reproduced locally)
 **Why it matters:** The saved-run filename has one-second precision and `write_text` replaces an existing file. Two saves for the same case in the same UTC second left one file holding only the second result, losing replay evidence. Feature 6 will run each case five times in a row.
 **Suggested fix:** Use a unique filename (add microseconds or a counter) and open the file exclusively (`"x"` mode). Add a test that saves twice in the same second.
-**Resolution:**
+**Resolution:** Fixed on `fix/same-second-runs-overwrite-each-other`: `save_run` opens the file with `"x"` and adds `-2`, `-3`, ... when the name is taken, so a saved run is never replaced. Test in `tests/test_decide_script.py`.
 
 ### F-12 [P3] fixed - "a day-to-day" is read as a one-day duration
 
