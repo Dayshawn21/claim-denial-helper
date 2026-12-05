@@ -1,0 +1,104 @@
+"""The decision call: one dev case in, a validated structured decision out."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime
+from pathlib import Path
+from typing import Callable, TypedDict
+
+from backend.decision_context import build_context, load_case, load_codes, load_policy
+from backend.llm import CallResult, call_model
+
+PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "decision.md"
+ACTIONS = ("correct", "gather", "appeal")
+NO_DRAFT = "No draft generated: "
+MAX_TOKENS = 16000
+_KEYS = {"action", "criterion_id", "field_ids", "prose"}
+
+
+class Decision(TypedDict):
+    case_id: str
+    outcome: str  # decided | no_decision
+    action: str | None
+    criterion_id: str | None
+    field_ids: list[str] | None
+    prose: str | None
+    reason: str | None
+    call: dict | None
+
+
+def decision_schema(ctx: dict) -> dict:
+    return {
+        "type": "object",
+        "properties": {
+            "action": {"type": "string", "enum": list(ACTIONS)},
+            "criterion_id": {"anyOf": [
+                {"type": "string", "enum": ctx["allowed_criterion_ids"]}, {"type": "null"}]},
+            "field_ids": {"type": "array",
+                          "items": {"type": "string", "enum": ctx["allowed_field_ids"]}},
+            "prose": {"type": "string"},
+        },
+        "required": sorted(_KEYS),
+        "additionalProperties": False,
+    }
+
+
+def _no_decision(case_id: str, reason: str, call: dict | None) -> Decision:
+    return Decision(case_id=case_id, outcome="no_decision", action=None, criterion_id=None,
+                    field_ids=None, prose=None, reason=NO_DRAFT + reason, call=call)
+
+
+def _policy_gap(ctx: dict) -> str | None:
+    if ctx["date_of_service"] is None:
+        return "the date of service is not documented"
+    if not ctx["has_lcd"]:
+        return f"no stored policy version in effect on {ctx['date_of_service'].isoformat()}"
+    return None
+
+
+def parse_decision(text: str | None, ctx: dict) -> tuple[dict | None, str | None]:
+    """Return (decision, None) or (None, what was invalid). Model output is untrusted."""
+    try:
+        data = json.loads(text or "")
+    except json.JSONDecodeError:
+        return None, "the model output was not valid JSON"
+    if not isinstance(data, dict) or set(data) != _KEYS:
+        return None, "the model output did not have the expected fields"
+    if data["action"] not in ACTIONS:
+        return None, f"unknown action {data['action']!r}"
+    crit = data["criterion_id"]
+    if crit is not None and crit not in ctx["allowed_criterion_ids"]:
+        return None, f"unknown criterion id {crit!r}"
+    fids = data["field_ids"]
+    if not isinstance(fids, list) or not fids:
+        return None, "no field ids were cited"
+    unknown = [f for f in fids if f not in ctx["allowed_field_ids"]]
+    if unknown:
+        return None, f"unknown field ids {unknown}"
+    if not isinstance(data["prose"], str) or not data["prose"].strip():
+        return None, "the prose was empty"
+    return data, None
+
+
+def decide(case_id: str, *, effort: str = "high", call: Callable[..., CallResult] = call_model,
+           now: datetime | None = None) -> Decision:
+    case = load_case(case_id)
+    ctx = build_context(case, load_policy(), load_codes())
+    gap = _policy_gap(ctx)
+    if gap:
+        return _no_decision(case_id, gap, None)
+    result = call(
+        system=PROMPT_PATH.read_text(encoding="utf-8"),
+        messages=[{"role": "user", "content": json.dumps(ctx["model_input"], indent=1)}],
+        effort=effort, max_tokens=MAX_TOKENS,
+        output_format={"type": "json_schema", "schema": decision_schema(ctx)}, now=now,
+    )
+    if result.outcome != "completed":
+        return _no_decision(case_id, f"{result.outcome}: {result.reason}", result.log_entry)
+    data, problem = parse_decision(result.text, ctx)
+    if problem:
+        return _no_decision(case_id, problem, result.log_entry)
+    return Decision(case_id=case_id, outcome="decided", action=data["action"],
+                    criterion_id=data["criterion_id"], field_ids=list(data["field_ids"]),
+                    prose=data["prose"].strip(), reason=None, call=result.log_entry)

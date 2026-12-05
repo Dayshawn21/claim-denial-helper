@@ -92,6 +92,7 @@ Python backend with a local virtualenv in `.venv/` (Windows paths shown; use
 - Test: `.venv/Scripts/python -m pytest` (no live API calls)
 - Secrets and local settings: copy `.env.example` to `.env` (git-ignored); shell variables win
 - Live smoke call (costs money, run only with approval): `.venv/Scripts/python scripts/smoke_call.py`
+- Decision call on one dev case (costs money, run only with approval): `.venv/Scripts/python scripts/decide.py DEV-A` (prints the decision, saves the run to `var/runs/`; held-out cases are refused)
 
 Model calls go through `backend/llm.py`. They are refused unless
 `CDH_DAILY_SPEND_CAP_USD` is set, and logged to `var/model_calls.jsonl`

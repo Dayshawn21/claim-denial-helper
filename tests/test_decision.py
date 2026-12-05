@@ -1,0 +1,95 @@
+import json
+
+import pytest
+
+from backend import decision
+from backend.decision import NO_DRAFT, decide, decision_schema, parse_decision
+from backend.decision_context import build_context, load_case, load_codes, load_policy
+from backend.llm import CallResult
+
+CTX = build_context(load_case("DEV-A"), load_policy(), load_codes())
+VALID = {"action": "appeal", "criterion_id": "L39240.CI.1.c",
+         "field_ids": ["rec.conservative_care", "rec.pain.onset_date"],
+         "prose": "The record documents the failed conservative care the policy requires."}
+LOG = {"outcome": "x", "response_model": "claude-opus-5-5"}
+
+
+class FakeCall:
+    def __init__(self, outcome="completed", text=None, reason=None):
+        self.kwargs = []
+        self.result = CallResult(outcome=outcome, text=text, reason=reason, log_entry=LOG)
+
+    def __call__(self, **kwargs):
+        self.kwargs.append(kwargs)
+        return self.result
+
+
+def test_schema_shape():
+    schema = decision_schema(CTX)
+    assert schema["additionalProperties"] is False
+    assert set(schema["required"]) == set(schema["properties"])
+    props = schema["properties"]
+    assert props["action"]["enum"] == ["correct", "gather", "appeal"]
+    assert props["criterion_id"]["anyOf"][0]["enum"] == CTX["allowed_criterion_ids"]
+    assert {"type": "null"} in props["criterion_id"]["anyOf"]
+    assert props["field_ids"]["items"]["enum"] == CTX["allowed_field_ids"]
+
+
+def test_valid_response_is_decided_and_arguments_reach_call():
+    fake = FakeCall(text=json.dumps(VALID))
+    result = decide("DEV-A", effort="medium", call=fake)
+    assert result["outcome"] == "decided" and result["reason"] is None
+    assert (result["action"], result["criterion_id"]) == ("appeal", "L39240.CI.1.c")
+    assert result["field_ids"] == VALID["field_ids"] and result["call"] == LOG
+    sent = fake.kwargs[0]
+    assert sent["effort"] == "medium" and sent["max_tokens"] == 16000
+    assert sent["output_format"] == {"type": "json_schema", "schema": decision_schema(CTX)}
+    assert json.loads(sent["messages"][0]["content"])["case_id"] == "DEV-A"
+    assert sent["system"] == decision.PROMPT_PATH.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("outcome", ["refused", "truncated", "error", "blocked_by_cap"])
+def test_non_completed_outcomes_are_no_decision(outcome):
+    result = decide("DEV-A", call=FakeCall(outcome=outcome, reason="why"))
+    assert result["outcome"] == "no_decision" and result["action"] is None
+    assert result["reason"] == f"{NO_DRAFT}{outcome}: why" and result["call"] == LOG
+
+
+@pytest.mark.parametrize("text, problem", [
+    ("not json", "not valid JSON"),
+    (json.dumps({**VALID, "extra": 1}), "expected fields"),
+    (json.dumps({**VALID, "action": "resubmit"}), "unknown action"),
+    (json.dumps({**VALID, "criterion_id": "L39240.CI.99"}), "unknown criterion"),
+    (json.dumps({**VALID, "field_ids": ["rec.made_up"]}), "unknown field ids"),
+    (json.dumps({**VALID, "field_ids": []}), "no field ids"),
+    (json.dumps({**VALID, "prose": "  "}), "prose was empty"),
+])
+def test_invalid_output_is_no_decision(text, problem):
+    result = decide("DEV-A", call=FakeCall(text=text))
+    assert result["outcome"] == "no_decision" and problem in result["reason"]
+    assert result["reason"].startswith(NO_DRAFT)
+
+
+def test_null_criterion_is_allowed():
+    data, problem = parse_decision(json.dumps({**VALID, "criterion_id": None}), CTX)
+    assert problem is None and data["criterion_id"] is None
+
+
+def test_held_out_case_is_refused_before_any_call():
+    fake = FakeCall(text=json.dumps(VALID))
+    with pytest.raises(ValueError):
+        decide("HO-01", call=fake)
+    assert fake.kwargs == []
+
+
+def test_no_lcd_in_effect_makes_no_call(monkeypatch):
+    def early_case(case_id):
+        case = load_case(case_id)
+        case["claim"]["claim.date_of_service"]["value"] = "2026-01-15"
+        return case
+
+    monkeypatch.setattr(decision, "load_case", early_case)
+    fake = FakeCall(text=json.dumps(VALID))
+    result = decide("DEV-A", call=fake)
+    assert fake.kwargs == [] and result["call"] is None
+    assert result["reason"] == NO_DRAFT + "no stored policy version in effect on 2026-01-15"
