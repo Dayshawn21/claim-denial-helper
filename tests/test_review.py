@@ -1,0 +1,120 @@
+from datetime import date
+
+import pytest
+
+from backend.deadline import redetermination_deadline
+from backend.decision import Decision
+from backend.decision_context import load_case
+from backend.review import approve, build_review, export, find_criterion
+
+DEV_A = load_case("DEV-A")
+DEV_B = load_case("DEV-B")
+A_PROSE = "The record documents failed conservative care for the required time."
+B_PROSE = "The record does not document conservative care, so obtain it first."
+
+
+def decided(case_id, action, field_ids, prose, criterion="L39240.CI.1.c"):
+    return Decision(case_id=case_id, outcome="decided", action=action, criterion_id=criterion,
+                    field_ids=field_ids, prose=prose, reason=None, call=None)
+
+
+def dev_a_review():
+    return build_review(decided("DEV-A", "appeal", ["rec.conservative_care",
+                                                    "rec.pain.onset_date"], A_PROSE), DEV_A)
+
+
+def texts(review):
+    return [f["text"] for f in review["facts"]]
+
+
+def test_dev_a_appeal_gives_a_passing_draft_with_deadline():
+    review = dev_a_review()
+    assert (review["status"], review["outcome"]) == ("draft", "appeal_draft")
+    assert review["check"] == {"passed": True, "mismatches": []}
+    assert review["deadline"] == redetermination_deadline(date(2026, 9, 21))
+    assert review["question"] is None and len(review["facts"]) == 5
+
+
+def test_dev_b_gather_asks_for_the_missing_documentation():
+    review = build_review(decided("DEV-B", "gather", ["rec.conservative_care"], B_PROSE), DEV_B)
+    assert review["outcome"] == "documentation_question"
+    assert review["question"] == (
+        "Please provide documentation of Noninvasive conservative care for L39240.CI.1.c: "
+        "Pain for at least 4 weeks, plus 4 weeks of failed conservative care or documented "
+        "intolerance of it.")
+
+
+def test_correct_action_gives_a_correction_note_with_a_code_rule():
+    review = build_review(decided("DEV-A", "correct", ["remit.rarc"], "Fix and resubmit.",
+                                  criterion="CODE.RARC.MA130"), DEV_A)
+    assert review["outcome"] == "correction_note"
+    assert texts(review)[0].startswith("RARC MA130 (CODE.RARC.MA130): The claim is unprocessable")
+
+
+def test_prose_with_an_uncited_number_is_blocked():
+    review = build_review(decided("DEV-A", "appeal", ["rec.conservative_care"],
+                                  "Therapy lasted 8 weeks."), DEV_A)
+    assert (review["status"], review["outcome"]) == ("blocked", "blocked")
+    assert review["check"]["mismatches"] == [
+        {"where": "prose", "kind": "duration", "text": "8 weeks"}]
+
+
+def test_no_decision_gives_no_draft_with_the_reason():
+    reason = "No draft generated: refused: policy"
+    review = build_review(Decision(case_id="DEV-A", outcome="no_decision", action=None,
+                                   criterion_id=None, field_ids=None, prose=None, reason=reason,
+                                   call=None), DEV_A)
+    assert (review["status"], review["outcome"], review["reason"]) == (
+        "no_draft", "no_draft", reason)
+    assert review["facts"] == [] and review["check"] is None
+    with pytest.raises(ValueError):
+        approve(review, DEV_A, facts=[], prose="")
+
+
+def test_regression_six_weeks_to_six_months_blocks_approval_and_shows_mismatch():
+    review = dev_a_review()
+    i = next(i for i, t in enumerate(texts(review)) if "six weeks" in t)
+    edited = texts(review)
+    edited[i] = edited[i].replace("six weeks", "six months")
+    result = approve(review, DEV_A, facts=edited, prose=review["prose"])
+    assert result["status"] == "blocked"
+    assert result["check"]["mismatches"] == [
+        {"where": f"fact[{i}]", "kind": "duration", "text": "six months"}]
+    assert texts(result) == texts(review)
+
+
+def test_blocked_edit_can_be_fixed_and_approved():
+    review = dev_a_review()
+    blocked = approve(review, DEV_A, facts=texts(review), prose="It lasted six months.")
+    assert blocked["status"] == "blocked"
+    assert approve(blocked, DEV_A, facts=texts(review), prose="Fixed.")["status"] == "approved"
+
+
+def test_unchanged_approval_exports_every_fact():
+    review = dev_a_review()
+    approved = approve(review, DEV_A, facts=texts(review), prose=review["prose"])
+    assert approved["status"] == "approved"
+    result = export(approved, DEV_A)
+    assert result["status"] == "exported"
+    assert all(t in result["text"] for t in texts(review))
+    assert result["text"].startswith("Recommended action: appeal")
+    assert result["text"].endswith("Redetermination deadline: "
+                                   f"{review['deadline']['deadline'].isoformat()}")
+
+
+def test_export_rechecks_text_altered_after_approval():
+    review = dev_a_review()
+    approved = approve(review, DEV_A, facts=texts(review), prose=review["prose"])
+    approved["facts"][1]["text"] = approved["facts"][1]["text"].replace("42 days", "90 days")
+    result = export(approved, DEV_A)
+    assert result["status"] == "blocked"
+    assert result["check"]["mismatches"][0]["text"] == "90 days"
+
+
+def test_export_refuses_a_review_that_is_not_approved():
+    assert export(dev_a_review(), DEV_A)["status"] == "refused"
+
+
+def test_unknown_criterion_id_raises():
+    with pytest.raises(ValueError):
+        find_criterion("NOPE.1")

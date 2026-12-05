@@ -9,7 +9,7 @@ item. Do not renumber completed features.
 - [x] 2. **Redetermination deadline** - pure Python per Ch. 29 §310.2 with observed federal holidays, the five required tests
 - [x] 3. **Model call wrapper** - Opus 5.5 with thinking and explicit effort, fallback beta, stop_reason/refusal handling, per-call logging, daily spend cap
 - [x] 4. **Decision call on the dev pair** - structured output: action, criterion id, field ids, short connecting prose; developed only on DEV-A/DEV-B
-- [ ] 5. **Code-rendered facts and prose check** - facts rendered from stored values; block prose numbers/dates/durations not among cited values; re-check at approval and export ("six weeks" to "six months" regression)
+- [x] 5. **Code-rendered facts and prose check** - facts rendered from stored values; block prose numbers/dates/durations not among cited values; re-check at approval and export ("six weeks" to "six months" regression)
 - [ ] 6. **Repeatability check** - 5 runs of each dev case agree on the decision
 - [ ] 7. **Storage and API** - FastAPI + Postgres for cases, policy chunks filtered by date of service, saved runs; responsibility from group code
 - [ ] 8. **Review screen** - Next.js view with recommendation, deadline, responsibility and clickable cited evidence
