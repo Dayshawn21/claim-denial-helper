@@ -88,8 +88,9 @@ explicit-only `autopilot` and `continuous`.
 Python backend with a local virtualenv in `.venv/` (Windows paths shown; use
 `.venv/bin/python` on macOS/Linux).
 
-- Setup: `python -m venv .venv` then `.venv/Scripts/python -m pip install "anthropic>=2.17.0" "pytest>=8"`
-- Test: `.venv/Scripts/python -m pytest` (no live API calls)
+- Setup: `python -m venv .venv` then `.venv/Scripts/python -m pip install "anthropic>=2.17.0" "psycopg[binary]>=3.2" "pytest>=8"`
+- Test: `.venv/Scripts/python -m pytest` (no live API calls; database tests skip unless `CDH_TEST_DATABASE_URL` points at a throwaway Postgres database or Neon branch, direct connection, where each test works in its own temporary schema)
+- Load the database: `.venv/Scripts/python scripts/load_db.py [--runs-dir PATH]` (writes to the Postgres database in `DATABASE_URL`, such as Neon; applies the schema, upserts the seed data under `data/`, imports saved runs from `var/runs/` or `--runs-dir`; safe to rerun; makes no model calls; run against your real database only with approval)
 - Secrets and local settings: copy `.env.example` to `.env` (git-ignored); shell variables win
 - Live smoke call (costs money, run only with approval): `.venv/Scripts/python scripts/smoke_call.py`
 - Decision call on one dev case (costs money, run only with approval): `.venv/Scripts/python scripts/decide.py DEV-A` (prints the decision, saves the run to `var/runs/`; held-out cases are refused)

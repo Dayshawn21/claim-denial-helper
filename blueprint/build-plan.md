@@ -12,6 +12,8 @@ item. Do not renumber completed features.
 - [x] 5. **Code-rendered facts and prose check** - facts rendered from stored values; block prose numbers/dates/durations not among cited values; re-check at approval and export ("six weeks" to "six months" regression)
 - [x] 6. **Repeatability check** - 5 runs of each dev case agree on the decision
 - [ ] 7. **Storage and API** - FastAPI + Postgres for cases, policy chunks filtered by date of service, saved runs; responsibility from group code
+  - [x] 7a. **Postgres storage** - schema, idempotent seed and saved-run loader, policy chunks filtered by date of service (plain SQL + psycopg; hosted Postgres such as Neon via `DATABASE_URL`)
+  - [ ] 7b. **API** - FastAPI read endpoints for cases, policy in effect, saved runs; responsibility from group code
 - [ ] 8. **Review screen** - Next.js view with recommendation, deadline, responsibility and clickable cited evidence
 - [ ] 9. **Held-out eval** - one pytest command, run once, markdown results table with counts and one line per miss
 - [ ] 10. **Public replay** - case picker over saved runs labeled with model id, effort and cost; no free text; local free-text intake behind a flag
