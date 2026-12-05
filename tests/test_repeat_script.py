@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -40,6 +41,12 @@ class FakeCall:
         case = "appeal" if '"DEV-A"' in messages[0]["content"] else "gather"
         return CallResult(outcome="completed", text=json.dumps(ANSWERS[case]), reason=None,
                           log_entry={"response_model": "claude-opus-5-5", "cost_usd": 0.01})
+
+
+@pytest.fixture(autouse=True)
+def no_dotenv(monkeypatch):
+    """main() loads the project .env; tests must not pull real keys or caps into os.environ."""
+    monkeypatch.setattr("scripts.repeat.load_env", lambda: None)
 
 
 def _run(tmp_path, fake, argv=()):
@@ -115,3 +122,9 @@ def test_the_round_size_and_cases_cannot_be_changed(tmp_path, argv):
     with pytest.raises(SystemExit) as e:
         _run(tmp_path, fake, argv)
     assert e.value.code == 2 and fake.n == 0
+
+
+def test_a_run_leaves_the_environment_unchanged(tmp_path):
+    before = dict(os.environ)
+    code, _, _ = _run(tmp_path, FakeCall())
+    assert code == 0 and dict(os.environ) == before
