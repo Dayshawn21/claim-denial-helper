@@ -25,7 +25,10 @@ _ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _US = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")
 _LONG = re.compile(rf"\b({_MONTH_RE})\.? (\d{{1,2}}),? (\d{{4}})\b", re.IGNORECASE)
 _DURATION = re.compile(
-    rf"\b(\d+|{_WORDS})(?:\s*\(\d+\))?[\s-]+(day|week|month|year)s?\b", re.IGNORECASE)
+    rf"\b(\d+|{_WORDS}|an?)(?:\s*\((\d+)\))?[\s-]+(minute|hour|day|week|month|year)s?\b",
+    re.IGNORECASE)
+# "twice a day" is a frequency, not a duration of one day.
+_FREQUENCY_BEFORE = re.compile(r"\b(?:once|twice|thrice|times)\s+$", re.IGNORECASE)
 _CODE = re.compile(r"(?<![\w.])(?=[\w.]*[A-Za-z])(?=[\w.]*\d)[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*")
 _NUMBER = re.compile(r"\$?\d[\d,]*(?:\.\d+)?%?")
 # "one" is left out on purpose: "no one", "one-sided" and "the one criterion" are
@@ -55,6 +58,8 @@ def _date(y: str, m: int | str, d: str) -> str | None:
 
 
 def _quantity(q: str) -> int:
+    if q.lower() in ("a", "an"):
+        return 1
     return int(q) if q.isdigit() else _WORD_VALUES[q.lower()]
 
 
@@ -75,6 +80,23 @@ def _sub(pattern: re.Pattern, text: str, found: list, make) -> str:
     return pattern.sub(repl, text)
 
 
+def _durations(text: str, found: list) -> str:
+    def repl(m: re.Match) -> str:
+        quantity, repeat, unit = m[1], m[2], m[3]
+        if quantity.lower() in ("a", "an") and (
+                _FREQUENCY_BEFORE.search(m.string[:m.start()])
+                # "a day-to-day basis"; only "-to-", so "a month-long course" still counts
+                or m.string.startswith("-to-", m.end())):
+            return m.group(0)
+        found.append((("duration", _duration(quantity, unit)), m.group(0)))
+        if repeat is not None and int(repeat) != _quantity(quantity):
+            # "six (99) weeks": the bracketed number disagrees, so the pair can never
+            # be a stored value. This token never matches and blocks the text.
+            found.append((("duration", ("conflicting", m.group(0).lower())), m.group(0)))
+        return " "
+    return _DURATION.sub(repl, text)
+
+
 def extract(text: str) -> list[tuple[Token, str]]:
     """Return ((kind, normalized), as_written) pairs in extraction order."""
     found: list[tuple[Token, str]] = []
@@ -82,7 +104,7 @@ def extract(text: str) -> list[tuple[Token, str]]:
     text = _sub(_US, text, found, lambda m: _tok("date", _date(m[3], m[1], m[2])))
     text = _sub(_LONG, text, found, lambda m: _tok(
         "date", _date(m[3], _month(m[1]), m[2])))
-    text = _sub(_DURATION, text, found, lambda m: ("duration", _duration(m[1], m[2])))
+    text = _durations(text, found)
     for part in _CODE.findall(text):
         found += [(("code", p.upper()), p) for p in part.split("-") if p]
     text = _CODE.sub(" ", text)

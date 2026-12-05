@@ -95,3 +95,25 @@ def test_mismatches_name_where_they_were_found():
 
 def test_invalid_calendar_date_is_not_a_date():
     assert [tok[0] for tok, _ in extract("2026-02-30")] == ["number", "number", "number"]
+
+
+@pytest.mark.parametrize("text", ["six (99) weeks", "a month", "an hour", "a week"])
+def test_conflicting_and_article_durations_fail(text):
+    result = check({"prose": f"Therapy lasted {text}."}, A_ALLOWED)
+    assert not result["passed"]
+    assert {(m["kind"], m["text"]) for m in result["mismatches"]} == {("duration", text)}
+
+
+@pytest.mark.parametrize("text", ["four (4) weeks", "six weeks", "twice a day"])
+def test_agreeing_durations_and_frequencies_pass(text):
+    assert check({"prose": f"Naproxen {text}."}, A_ALLOWED)["passed"]
+
+
+def test_article_before_a_unit_is_a_duration():
+    assert extract("a year") == [(("duration", ("years", 1)), "a year")]
+
+
+def test_day_to_day_is_not_a_duration_but_a_month_still_is():
+    assert check({"prose": "Pain limits activity on a day-to-day basis."}, A_ALLOWED)["passed"]
+    for text in ("a month", "a-month", "a month-long course", "a week-long trial"):
+        assert not check({"prose": f"It lasted {text}."}, A_ALLOWED)["passed"]

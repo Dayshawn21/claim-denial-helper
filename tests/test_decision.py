@@ -70,8 +70,9 @@ def test_invalid_output_is_no_decision(text, problem):
     assert result["reason"].startswith(NO_DRAFT)
 
 
-def test_null_criterion_is_allowed():
-    data, problem = parse_decision(json.dumps({**VALID, "criterion_id": None}), CTX)
+def test_null_criterion_is_allowed_outside_appeal():
+    data, problem = parse_decision(
+        json.dumps({**VALID, "action": "gather", "criterion_id": None}), CTX)
     assert problem is None and data["criterion_id"] is None
 
 
@@ -93,3 +94,26 @@ def test_no_lcd_in_effect_makes_no_call(monkeypatch):
     result = decide("DEV-A", call=fake)
     assert fake.kwargs == [] and result["call"] is None
     assert result["reason"] == NO_DRAFT + "no stored policy version in effect on 2026-01-15"
+
+
+def test_appeal_without_criterion_is_no_decision():
+    fake = FakeCall(text=json.dumps({**VALID, "criterion_id": None}))
+    result = decide("DEV-A", call=fake)
+    assert result["outcome"] == "no_decision"
+    assert result["reason"] == f"{NO_DRAFT}an appeal must cite a policy criterion"
+
+
+@pytest.mark.parametrize("action", ["gather", "correct"])
+def test_null_criterion_stays_valid_for_gather_and_correct(action):
+    fake = FakeCall(text=json.dumps({**VALID, "action": action, "criterion_id": None}))
+    result = decide("DEV-A", call=fake)
+    assert result["outcome"] == "decided" and result["criterion_id"] is None
+
+
+def test_appeal_on_a_code_rule_is_rejected_but_correct_is_not():
+    # DEV-A carries no MA130, so add the code rule to the allowed ids as a case with it would.
+    ctx = {**CTX, "allowed_criterion_ids": [*CTX["allowed_criterion_ids"], "CODE.RARC.MA130"]}
+    appeal = json.dumps({**VALID, "criterion_id": "CODE.RARC.MA130"})
+    assert parse_decision(appeal, ctx) == (None, "an appeal cannot rest on a code rule")
+    correct = json.dumps({**VALID, "action": "correct", "criterion_id": "CODE.RARC.MA130"})
+    assert parse_decision(correct, ctx)[1] is None

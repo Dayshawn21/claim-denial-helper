@@ -6,7 +6,7 @@ from datetime import date
 from typing import TypedDict
 
 from backend.deadline import redetermination_deadline
-from backend.decision import Decision
+from backend.decision import NO_DRAFT, Decision, appeal_problem
 from backend.decision_context import case_fields, load_codes, load_policy
 from backend.facts import Fact, render_facts
 from backend.prose_check import CheckResult, allowed_values, check
@@ -93,6 +93,10 @@ def build_review(decision: Decision, case: dict) -> Review:
                     question=None, check=None, deadline=case_deadline(case),
                     reason=decision["reason"])
     if decision["outcome"] != "decided":
+        return review
+    problem = appeal_problem(decision["action"], decision["criterion_id"])
+    if problem:
+        review.update(status="blocked", outcome="blocked", reason=NO_DRAFT + problem)
         return review
     criterion = find_criterion(decision["criterion_id"])
     review["facts"] = render_facts(case, criterion, review["field_ids"])

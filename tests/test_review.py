@@ -118,3 +118,37 @@ def test_export_refuses_a_review_that_is_not_approved():
 def test_unknown_criterion_id_raises():
     with pytest.raises(ValueError):
         find_criterion("NOPE.1")
+
+
+def test_appeal_without_criterion_is_blocked_and_cannot_be_approved():
+    review = build_review(decided("DEV-A", "appeal", ["rec.conservative_care"], A_PROSE,
+                                  criterion=None), DEV_A)
+    assert (review["status"], review["outcome"]) == ("blocked", "blocked")
+    assert review["reason"] == "No draft generated: an appeal must cite a policy criterion"
+    assert review["facts"] == []
+    with pytest.raises(ValueError):
+        approve(review, DEV_A, facts=[], prose=A_PROSE)
+
+
+@pytest.mark.parametrize("prose", ["Therapy lasted six (99) weeks.", "Therapy lasted a month.",
+                                   "Therapy lasted an hour.", "Therapy lasted a week."])
+def test_unsupported_durations_block_approval(prose):
+    review = dev_a_review()
+    result = approve(review, DEV_A, facts=texts(review), prose=prose)
+    assert result["status"] == "blocked"
+    assert [m["kind"] for m in result["check"]["mismatches"]] == ["duration"]
+
+
+@pytest.mark.parametrize("prose", ["Therapy lasted six (99) weeks.", "Therapy lasted a month."])
+def test_unsupported_durations_block_export_after_approval(prose):
+    approved = approve(dev_a_review(), DEV_A, facts=texts(dev_a_review()), prose=A_PROSE)
+    assert approved["status"] == "approved"
+    approved["prose"] = prose
+    assert export(approved, DEV_A)["status"] == "blocked"
+
+
+def test_appeal_on_a_code_rule_is_blocked():
+    review = build_review(decided("DEV-A", "appeal", ["remit.rarc"], A_PROSE,
+                                  criterion="CODE.RARC.MA130"), DEV_A)
+    assert (review["status"], review["outcome"]) == ("blocked", "blocked")
+    assert review["reason"] == "No draft generated: an appeal cannot rest on a code rule"

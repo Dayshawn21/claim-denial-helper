@@ -30,3 +30,51 @@
 **Why it matters:** `_care_durations` sets `duration_days: None` for an entry whose `start_date` or `end_date` is absent, but unlike the other derived values it does not say which input is missing. The spec (Step 1) and the coding standard "Never guess a missing date or fact: return what is missing" ask for a null with the missing input named. The prompt tells the model a null means the dates are not documented, so the decision is still safe; the gap is that code, and later the rendered facts, cannot tell the reviewer which date is missing. Not reachable with DEV-A or DEV-B (DEV-A has both dates on every entry, DEV-B has no entries), so it only matters for future cases.
 **Suggested fix:** When an entry lacks a date, add `"missing": ["start_date"]` / `["end_date"]` (or both) to that entry, and add one test that drops an entry's `end_date`. No current requirement is lost.
 **Resolution:**
+
+### F-08 [P2] open - The CI.6 summary omits the 14-day repeat pathway
+
+**File:** data/policy/L39240_R5_JF.json:224
+**Found:** 2026-12-05 by external review of features 1-5
+**Why it matters:** The reviewer-facing summary of `L39240.CI.6` says a repeat ESI needs 50% improvement for 3 months, but the verbatim text also allows a repeat after 14 days, with a different approach, when the first injection failed and the rationale is documented. Code renders the summary as a fact sentence, so a case relying on the 14-day pathway would show a criterion that seems to contradict the recommendation.
+**Suggested fix:** Rewrite the summary to name both pathways; the seed-data tests keep the verbatim text unchanged.
+**Resolution:**
+
+### F-09 [P2] open - The spend cap preflight ignores input cost
+
+**File:** backend/call_log.py:65
+**Found:** 2026-12-05 by external review of features 1-5 (reproduced locally)
+**Why it matters:** `check_cap` compares spent plus `max_output_cost(model, max_tokens)` to the cap, but the logged cost includes input tokens (about 5,800 per decision call, about $0.023). A call admitted right at the cap can end above it.
+**Suggested fix:** Pass an input estimate (for example the request's character count or a token count) into the preflight and add its cost, or document the setting as an output-only guard. Add a test at the boundary.
+**Resolution:**
+
+### F-10 [P2] open - The model cannot see whether the claim's diagnosis is covered
+
+**File:** backend/decision_context.py:116
+**Found:** 2026-12-05 by external review of features 1-5 (reproduced locally)
+**Why it matters:** `_policy_view` sends only the intro sentence of `A58993.ICD.G1`; its `covered_icd10` list never reaches the model, so it cannot check the claim's ICD-10 codes against the article.
+**Suggested fix:** Compute in code, for each code in `claim.icd10`, whether the active article lists it, and add the result to `derived_by_code`. Add a test for a covered and an uncovered code.
+**Resolution:**
+
+### F-11 [P2] open - Two runs in the same second overwrite each other
+
+**File:** scripts/decide.py:34
+**Found:** 2026-12-05 by external review of features 1-5 (reproduced locally)
+**Why it matters:** The saved-run filename has one-second precision and `write_text` replaces an existing file. Two saves for the same case in the same UTC second left one file holding only the second result, losing replay evidence. Feature 6 will run each case five times in a row.
+**Suggested fix:** Use a unique filename (add microseconds or a counter) and open the file exclusively (`"x"` mode). Add a test that saves twice in the same second.
+**Resolution:**
+
+### F-12 [P3] fixed - "a day-to-day" is read as a one-day duration
+
+**File:** backend/prose_check.py:28
+**Found:** 2026-12-05 by /audit (scope: current; lens: all)
+**Why it matters:** The new `a`/`an` quantity matches "a day" inside "a day-to-day basis" (the hyphen ends the unit at a word boundary), so ordinary prose is blocked with a `duration` mismatch. It fails closed, so no unsupported value gets through; the cost is a needless block that a reviewer must edit around.
+**Suggested fix:** Do not treat an article-led match as a duration when the unit is followed by `-to-` (or more generally by a hyphen), and add a test for "day-to-day". No current requirement is lost.
+**Resolution:** Fixed on `fix/appeal-citation-and-duration-check`: an `a`/`an` match followed by `-to-` is not a duration; "a month-long course" and "a week-long trial" are still blocked. Test in `tests/test_prose_check.py`.
+
+### F-13 [P3] fixed - An appeal can cite the "no appeal rights" code rule
+
+**File:** backend/decision.py:74
+**Found:** 2026-12-05 by /audit (scope: current; lens: all)
+**Why it matters:** F-06 now requires an appeal to cite a criterion, but any allowed criterion satisfies it, including `CODE.RARC.MA130`, whose meaning is "no appeal rights; correct it and submit it again". A case carrying MA130 could get an appeal draft that cites the rule saying it cannot be appealed. Reachable only when the remittance has MA130 and the model picks appeal, so not seen on the dev pair.
+**Suggested fix:** Reject `appeal` when the cited criterion is a code rule (its id starts with `CODE.`), with a test; or require an appeal to cite an LCD or article chunk. No current requirement is lost.
+**Resolution:** Fixed on `fix/appeal-citation-and-duration-check`: `appeal_problem` in `backend/decision.py`, used by `parse_decision` and `build_review`, rejects an appeal whose criterion id starts with `CODE.`; `correct` citing MA130 still gives a correction note. Tests in `tests/test_decision.py` and `tests/test_review.py`.
