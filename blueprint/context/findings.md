@@ -55,14 +55,6 @@
 **Suggested fix:** Compute in code, for each code in `claim.icd10`, whether the active article lists it, and add the result to `derived_by_code`. Add a test for a covered and an uncovered code.
 **Resolution:**
 
-### F-11 [P2] fixed - Two runs in the same second overwrite each other
-
-**File:** scripts/decide.py:34
-**Found:** 2026-12-05 by external review of features 1-5 (reproduced locally)
-**Why it matters:** The saved-run filename has one-second precision and `write_text` replaces an existing file. Two saves for the same case in the same UTC second left one file holding only the second result, losing replay evidence. Feature 6 will run each case five times in a row.
-**Suggested fix:** Use a unique filename (add microseconds or a counter) and open the file exclusively (`"x"` mode). Add a test that saves twice in the same second.
-**Resolution:** Fixed on `fix/same-second-runs-overwrite-each-other`: `save_run` opens the file with `"x"` and adds `-2`, `-3`, ... when the name is taken, so a saved run is never replaced. Test in `tests/test_decide_script.py`.
-
 ### F-12 [P3] fixed - "a day-to-day" is read as a one-day duration
 
 **File:** backend/prose_check.py:28
@@ -78,3 +70,19 @@
 **Why it matters:** F-06 now requires an appeal to cite a criterion, but any allowed criterion satisfies it, including `CODE.RARC.MA130`, whose meaning is "no appeal rights; correct it and submit it again". A case carrying MA130 could get an appeal draft that cites the rule saying it cannot be appealed. Reachable only when the remittance has MA130 and the model picks appeal, so not seen on the dev pair.
 **Suggested fix:** Reject `appeal` when the cited criterion is a code rule (its id starts with `CODE.`), with a test; or require an appeal to cite an LCD or article chunk. No current requirement is lost.
 **Resolution:** Fixed on `fix/appeal-citation-and-duration-check`: `appeal_problem` in `backend/decision.py`, used by `parse_decision` and `build_review`, rejects an appeal whose criterion id starts with `CODE.`; `correct` citing MA130 still gives a correction note. Tests in `tests/test_decision.py` and `tests/test_review.py`.
+
+### F-14 [P3] open - AGENTS.md understates the spend cap a full repeat round needs
+
+**File:** AGENTS.md:96
+**Found:** 2026-12-05 by /audit (scope: current; lens: all; independent review)
+**Why it matters:** The new Commands entry says the cap "needs room for spend so far plus one worst-case call". That is the condition for the next single call, not for the round. The spec (Step 3) states the real requirement: today's spend plus about $0.40 for the 10 calls plus about $0.32 for the worst-case reservation. A reader who sets the cap from AGENTS.md gets a round that the cap stops partway, after paying for some calls, and that exits 1 without a usable result.
+**Suggested fix:** Reword to "the cap needs room for spend so far plus the round (about $0.40) plus one worst-case call (about $0.32)", matching the spec. Docs only; no current requirement is lost.
+**Resolution:**
+
+### F-15 [P3] open - Repeat-script tests load the real project .env into the test process
+
+**File:** tests/test_repeat_script.py:47
+**Found:** 2026-12-05 by /audit (scope: current; lens: tests; independent review)
+**Why it matters:** `_run` calls `scripts.repeat.main`, which calls `load_env()` with its default path (the project-root `.env`). In a checkout that has a `.env` (the main checkout holds an API key and the daily cap), every test after these leaks those variables in `os.environ` for the rest of the pytest session. No live call is reachable today, because every `call_model` test injects a fake client or patches `anthropic.Anthropic`, but the suite's "no live API calls" guarantee now depends on that discipline, and env-sensitive tests can pass or fail depending on whether a developer's `.env` exists and on test order. Not seen in this worktree, which has no `.env`.
+**Suggested fix:** In `_run`, `monkeypatch.setattr("scripts.repeat.load_env", lambda: None)` (or give `main` an `env_path` seam and point it at a missing file). No current requirement is lost.
+**Resolution:**

@@ -93,6 +93,7 @@ Python backend with a local virtualenv in `.venv/` (Windows paths shown; use
 - Secrets and local settings: copy `.env.example` to `.env` (git-ignored); shell variables win
 - Live smoke call (costs money, run only with approval): `.venv/Scripts/python scripts/smoke_call.py`
 - Decision call on one dev case (costs money, run only with approval): `.venv/Scripts/python scripts/decide.py DEV-A` (prints the decision, saves the run to `var/runs/`; held-out cases are refused)
+- Repeatability check (always 10 live calls, costs money, run only with approval): `.venv/Scripts/python scripts/repeat.py` (exactly 5 runs each of DEV-A and DEV-B, no shorter round; exits 0 only when each case's runs agree on action and criterion and match the label; each call reserves its worst-case cost against the daily cap, so the cap needs room for spend so far plus one worst-case call; saves runs to `var/runs/` and a summary to `var/repeatability/`; stops at the first call the spend cap blocks)
 
 Model calls go through `backend/llm.py`. They are refused unless
 `CDH_DAILY_SPEND_CAP_USD` is set, and logged to `var/model_calls.jsonl`
