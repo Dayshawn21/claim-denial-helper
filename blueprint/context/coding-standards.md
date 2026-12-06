@@ -47,8 +47,9 @@
 - Durations are computed from start/end dates, never stored.
 - Quote CMS policy text verbatim; store CPT codes without AMA descriptors; CARC/RARC
   text as paraphrases until X12 terms are checked.
-
-> TODO (confirm): database access layer (plain SQL vs an ORM) once Postgres lands.
+- Database access is plain parameterized SQL over psycopg 3 in `backend/db.py`:
+  functions that take a connection, no ORM, no pool. The API calls those helpers
+  and holds no SQL of its own.
 
 ## Testing
 

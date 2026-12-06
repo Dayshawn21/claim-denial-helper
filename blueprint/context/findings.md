@@ -94,3 +94,19 @@
 **Why it matters:** `import_runs` skips a run only on `psycopg.DataError`. Reproduced in a throwaway test schema: a run whose `ts` is a JSON number raises `DatatypeMismatch`, and one whose `effort` is an object raises `ProgrammingError` (cannot adapt `dict`). Both escape the loop, so every later file in sorted order is not imported, and `scripts/load_db.py` prints only `database error (<class>)` and exits 1 without naming the file. Files before it stay committed and a rerun is idempotent, so nothing is corrupted. Runs come from `save_run`, whose types are controlled, so this needs a hand-edited or foreign file; the spec only requires skipping invalid JSON and missing keys.
 **Suggested fix:** In `import_runs`, catch `psycopg.DataError` and `psycopg.ProgrammingError` (or check that the required keys are strings and `cost_usd` is a number or null before inserting) and skip the file with its name. Add a test with a numeric `ts`. No current requirement is lost.
 **Resolution:**
+
+### F-19 [P3] open - The run list fetches every stored run document only to drop it
+
+**File:** backend/api.py:88
+**Found:** 2026-12-06 by /audit (scope: current; lenses: quality, security, performance, tests; independent review)
+**Why it matters:** `GET /runs` builds its summaries from `db.list_runs` (backend/db.py:177), which selects `_RUN_COLUMNS` including the full `doc` jsonb for every row, with no limit. The endpoint then keeps only the ten summary columns. Each run doc carries the model prose and call metadata, so the list's database transfer grows with the full size of every saved run, not with the summary it returns. Harmless at today's handful of runs; it is the list the public replay (feature 10) will hit on every load. Unverified at scale: no profiling evidence.
+**Suggested fix:** Give `db.list_runs` the summary columns only (or a `columns` argument used by the API), keeping `get_run` on the full column set. No current requirement is lost.
+**Resolution:**
+
+### F-20 [P3] open - A case whose payer rule or code table is missing gives an untyped 500
+
+**File:** backend/api.py:76
+**Found:** 2026-12-06 by /audit (scope: current; lenses: quality, security, performance, tests; independent review)
+**Why it matters:** `get_case` passes `db.get_payer_rule(...)` and `db.get_code_table(conn)` straight to `responsibility`, and both return `None` when the row is absent. `responsibility` then indexes `payer_rule["responsibility_display_label"]` (backend/responsibility.py:16) and `codes["group_codes"]`, raising `TypeError`. The response is Starlette's plain-text "Internal Server Error", outside the spec's `{"detail": ...}` error contract. No secret leaks, and `load_seed` writes cases, payer rules and the code table in one transaction, so this needs a partly loaded or hand-edited database.
+**Suggested fix:** In `get_case`, when either lookup returns `None`, raise `HTTPException(500, "Database error.")` (or return the responsibility view with `missing` naming the absent rule/table), and add a unit test with `get_conn` overridden. No current requirement is lost.
+**Resolution:**

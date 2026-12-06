@@ -1,6 +1,6 @@
 # Claim Denial Helper - Project Overview
 
-<!-- blueprint:source-hash d3ad50c1e71aa558f313ae1c404cb1a17039e6edceb5778206e3463ccc5e4875 -->
+<!-- blueprint:source-hash 06dc219ac97ebc5b06be63035389963a9d256fab2b0afb3e3bb91dd8bc6d0919 -->
 
 > Claim Denial Helper helps billing staff decide whether to correct a claim, gather documentation, or appeal. It shows the evidence behind that decision and drafts an appeal for human review when the record supports one.
 

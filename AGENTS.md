@@ -88,9 +88,10 @@ explicit-only `autopilot` and `continuous`.
 Python backend with a local virtualenv in `.venv/` (Windows paths shown; use
 `.venv/bin/python` on macOS/Linux).
 
-- Setup: `python -m venv .venv` then `.venv/Scripts/python -m pip install "anthropic>=2.17.0" "psycopg[binary]>=3.2" "pytest>=8"`
+- Setup: `python -m venv .venv` then `.venv/Scripts/python -m pip install "anthropic>=2.17.0" "psycopg[binary]>=3.2" "fastapi>=0.165" "uvicorn>=0.55" "pytest>=8"`
 - Test: `.venv/Scripts/python -m pytest` (no live API calls; database tests skip unless `CDH_TEST_DATABASE_URL` points at a throwaway Postgres database or Neon branch, direct connection, where each test works in its own temporary schema)
 - Load the database: `.venv/Scripts/python scripts/load_db.py [--runs-dir PATH]` (writes to the Postgres database in `DATABASE_URL`, such as Neon; applies the schema, upserts the seed data under `data/`, imports saved runs from `var/runs/` or `--runs-dir`; safe to rerun; makes no model calls; run against your real database only with approval)
+- Dev server: `.venv/Scripts/python -m uvicorn backend.api:app` (serves the read-only API at http://127.0.0.1:8000 from the database in `DATABASE_URL`; GET `/cases`, `/cases/{case_id}`, `/policy?date_of_service=YYYY-MM-DD`, `/runs`, `/runs/{run_id}`; makes no model calls)
 - Secrets and local settings: copy `.env.example` to `.env` (git-ignored); shell variables win
 - Live smoke call (costs money, run only with approval): `.venv/Scripts/python scripts/smoke_call.py`
 - Decision call on one dev case (costs money, run only with approval): `.venv/Scripts/python scripts/decide.py DEV-A` (prints the decision, saves the run to `var/runs/`; held-out cases are refused)
@@ -100,8 +101,8 @@ Model calls go through `backend/llm.py`. They are refused unless
 `CDH_DAILY_SPEND_CAP_USD` is set, and logged to `var/model_calls.jsonl`
 (override with `CDH_CALL_LOG`).
 
-No dev server, build, lint or Verify command yet: the FastAPI app and the Next.js
-frontend are not scaffolded. Add them here when they land.
+No build, lint or Verify command yet: the Next.js frontend is not scaffolded.
+Add them here when it lands.
 
 Browser testing is also opt-in. Run `/tests browser` or `$tests browser` to add
 or normalize a browser harness and document its exact command as `Browser
