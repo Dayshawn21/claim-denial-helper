@@ -178,8 +178,9 @@ def test_both_run_formats_import_once(conn, tmp_path):
         "decided", "gather", "L39240.CI.1.c", None)
     assert (c["decision_outcome"], c["action"], c["review_outcome"]) == (
         "decided", "appeal", "appeal_draft")
-    assert o["doc"] == read(old) and c["doc"] == read(current)
-    assert db.get_run(conn, o["id"]) == o
+    o_full, c_full = db.get_run(conn, o["id"]), db.get_run(conn, c["id"])
+    assert o_full["doc"] == read(old) and c_full["doc"] == read(current)
+    assert {k: v for k, v in o_full.items() if k != "doc"} == o
 
 
 @needs_db
@@ -205,3 +206,31 @@ def test_runs_missing_keys_or_bad_values_are_skipped(conn, tmp_path):
     assert result["inserted"] == 0
     assert [name for name, _ in result["skipped"]] == ["a.json", "b.json"]
     assert "prompt_sha256" in result["skipped"][0][1]
+
+
+@needs_db
+@pytest.mark.parametrize("bad", [{"ts": 5}, {"effort": {"level": "high"}}])
+def test_a_wrong_typed_run_is_skipped_and_later_runs_still_import(conn, tmp_path, bad):
+    (tmp_path / "A-bad.json").write_text(json.dumps({**feature4_run(), **bad}), encoding="utf-8")
+    (tmp_path / "B-good.json").write_text(json.dumps(feature4_run()), encoding="utf-8")
+    result = db.import_runs(conn, tmp_path)
+    assert result["inserted"] == 1
+    assert result["skipped"] == [("A-bad.json", "a value has the wrong type or format")]
+    assert [r["source_file"] for r in db.list_runs(conn)] == ["B-good.json"]
+
+
+@needs_db
+def test_import_without_the_schema_raises_instead_of_skipping(test_schema, tmp_path):
+    (tmp_path / "A-good.json").write_text(json.dumps(feature4_run()), encoding="utf-8")
+    with db.connect(schema_url(test_schema)) as c:
+        with pytest.raises(psycopg.errors.UndefinedTable):
+            db.import_runs(c, tmp_path)
+
+
+@needs_db
+def test_run_list_leaves_out_the_full_document(conn, tmp_path):
+    write_runs(tmp_path)
+    db.import_runs(conn, tmp_path)
+    rows = db.list_runs(conn)
+    assert rows and all("doc" not in r for r in rows)
+    assert "doc" in db.get_run(conn, rows[0]["id"])

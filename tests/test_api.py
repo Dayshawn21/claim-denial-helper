@@ -50,6 +50,24 @@ def test_driver_error_is_500_without_the_message(no_overrides):
     assert_no_secret(r.text)
 
 
+@pytest.mark.parametrize("absent", ["get_payer_rule", "get_code_table"])
+def test_case_with_missing_lookup_is_a_json_500(monkeypatch, no_overrides, absent):
+    case = read(DATA / "cases" / "dev" / "DEV-A.json")
+    monkeypatch.setattr(db, "get_case", lambda conn, case_id: case)
+    monkeypatch.setattr(db, "get_payer_rule", lambda conn, payer_id: read(
+        next((DATA / "payer").glob("*.json"))))
+    monkeypatch.setattr(db, "get_code_table", lambda conn, name=None: read(
+        DATA / "codes" / "carc_rarc.json"))
+    monkeypatch.setattr(db, absent, lambda *args, **kwargs: None)
+
+    def fake_conn():
+        yield object()
+    api.app.dependency_overrides[api.get_conn] = fake_conn
+    r = TestClient(api.app, raise_server_exceptions=False).get("/cases/DEV-A")
+    assert r.status_code == 500
+    assert r.json() == {"detail": "Database error."}
+
+
 @pytest.fixture
 def loaded(test_schema):
     with db.connect(schema_url(test_schema)) as conn:

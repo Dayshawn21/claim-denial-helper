@@ -163,20 +163,30 @@ def import_runs(conn: psycopg.Connection, runs_dir: Path) -> dict:
                      review.get("outcome") if isinstance(review, dict) else None,
                      run.get("response_model"), run["effort"], run.get("cost_usd"),
                      run["prompt_sha256"], Jsonb(run)))
-        except psycopg.DataError:
+        except (psycopg.DataError, psycopg.errors.DatatypeMismatch):
+            # A value in the wrong format, or of the wrong JSON type (a number for ts).
+            skipped.append((path.name, "a value has the wrong type or format"))
+            continue
+        except psycopg.ProgrammingError as e:
+            # No SQLSTATE: psycopg could not send a value (an object for effort).
+            # With one (a missing table, say), it is not about this file: raise.
+            if e.sqlstate is not None:
+                raise
             skipped.append((path.name, "a value has the wrong type or format"))
             continue
         inserted += cur.rowcount
     return {"inserted": inserted, "skipped": skipped}
 
 
-_RUN_COLUMNS = ("id, source_file, case_id, ts, decision_outcome, action, criterion_id,"
-                " review_outcome, response_model, effort, cost_usd, prompt_sha256, doc")
+# The list leaves out `doc` (prose and call metadata); one run's detail includes it.
+_RUN_LIST_COLUMNS = ("id, source_file, case_id, ts, decision_outcome, action, criterion_id,"
+                     " review_outcome, response_model, effort, cost_usd, prompt_sha256")
+_RUN_COLUMNS = _RUN_LIST_COLUMNS + ", doc"
 
 
 def list_runs(conn: psycopg.Connection, case_id: str | None = None) -> list[dict]:
     return conn.execute(
-        f"SELECT {_RUN_COLUMNS} FROM saved_runs"
+        f"SELECT {_RUN_LIST_COLUMNS} FROM saved_runs"
         " WHERE %(case_id)s::text IS NULL OR case_id = %(case_id)s"
         " ORDER BY ts DESC, id DESC", {"case_id": case_id}).fetchall()
 

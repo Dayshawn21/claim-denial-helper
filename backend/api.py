@@ -73,8 +73,12 @@ def get_case(case_id: str, conn=Depends(get_conn)):
     case = db.get_case(conn, case_id)
     if case is None:
         raise HTTPException(status_code=404, detail="Case not found.")
-    view = responsibility(case, db.get_payer_rule(conn, case["payer_id"]),
-                          db.get_code_table(conn))
+    payer_rule = db.get_payer_rule(conn, case["payer_id"])
+    codes = db.get_code_table(conn)
+    if payer_rule is None or codes is None:
+        # A partly loaded database; same fixed message as any other database error.
+        raise HTTPException(status_code=500, detail="Database error.")
+    view = responsibility(case, payer_rule, codes)
     return {"case": _public_case(case), "responsibility": view}
 
 
