@@ -7,13 +7,13 @@
 > finding is `open` or `fixed`, then archives resolved findings with the work
 > and resets this file.
 
-### F-03 [P3] open - A malformed call log line makes every call raise before logging
+### F-03 [P3] fixed - A malformed call log line makes every call raise before logging
 
 **File:** backend/call_log.py:36
 **Found:** 2026-12-04 by /audit (scope: current; lens: quality; independent review)
 **Why it matters:** `_entries_on` parses every line with `json.loads` and indexes `e["ts"]` with no guard. A partial trailing line (for example a process killed mid-write) or a hand-edited entry makes `check_cap` raise `JSONDecodeError`/`KeyError`, so `call_model` raises instead of returning a `CallResult`, and nothing is logged, for every call until someone repairs the file by hand. Reproduced locally with a truncated second line. Spend stays safe (it fails closed), so this is low severity, but it breaks the "every outcome returns a result and is logged" contract with an unhelpful error.
 **Suggested fix:** In `check_cap`, treat an unreadable log as a cap refusal with a clear reason (for example "Call log is unreadable at line N; live calls are disabled") so the wrapper still returns `blocked_by_cap` and logs. Add a test with a truncated line. No current requirement is lost.
-**Resolution:**
+**Resolution:** Fixed 2026-12-07, test-first. `_entries_on` raises `UnreadableLog` naming the first line that is not a JSON object with a string `ts`; `check_cap` turns it into a cap refusal ("Call log … is unreadable at line N; live calls are disabled until it is repaired."), so `call_model` returns `blocked_by_cap` and logs. `append` starts a new line when the file ends mid-line, so that log entry stays readable. Tests: `test_truncated_line_blocks_with_clear_reason`, `test_entry_without_usable_timestamp_blocks` (4 cases), `test_append_after_truncated_line_starts_a_new_line`, `test_unreadable_log_is_blocked_and_logged`; full suite 225 passed, 15 skipped. Awaiting `/audit` to close.
 
 ### F-04 [P3] open - Unattributed fallback iterations are priced at the serving model's rate
 
@@ -23,21 +23,21 @@
 **Suggested fix:** Pass the requested model (`MODEL`) as the default for iterations that do not name a model, keeping `response.model` only for the iteration-less case, and adjust `test_iterations_summed_per_model`. No current requirement is lost.
 **Resolution:**
 
-### F-05 [P3] open - A conservative-care entry with a missing date gets a bare null duration
+### F-05 [P3] fixed - A conservative-care entry with a missing date gets a bare null duration
 
 **File:** backend/decision_context.py:84
 **Found:** 2026-12-05 by /audit (scope: current; lens: quality; independent review)
 **Why it matters:** `_care_durations` sets `duration_days: None` for an entry whose `start_date` or `end_date` is absent, but unlike the other derived values it does not say which input is missing. The spec (Step 1) and the coding standard "Never guess a missing date or fact: return what is missing" ask for a null with the missing input named. The prompt tells the model a null means the dates are not documented, so the decision is still safe; the gap is that code, and later the rendered facts, cannot tell the reviewer which date is missing. Not reachable with DEV-A or DEV-B (DEV-A has both dates on every entry, DEV-B has no entries), so it only matters for future cases.
 **Suggested fix:** When an entry lacks a date, add `"missing": ["start_date"]` / `["end_date"]` (or both) to that entry, and add one test that drops an entry's `end_date`. No current requirement is lost.
-**Resolution:**
+**Resolution:** Fixed 2026-12-07, test-first. `_care_durations` now adds `"missing"` (`["start_date"]`, `["end_date"]` or both) to an entry whose dates are absent; complete entries keep their exact previous shape, so DEV-A and DEV-B model input is unchanged. Test: `test_care_entry_missing_a_date_names_it` (3 cases, also asserting the other entry still reads 42 days with no extra key); full suite 228 passed, 15 skipped. Awaiting `/audit` to close.
 
-### F-08 [P2] open - The CI.6 summary omits the 14-day repeat pathway
+### F-08 [P2] fixed - The CI.6 summary omits the 14-day repeat pathway
 
 **File:** data/policy/L39240_R5_JF.json:224
 **Found:** 2026-12-05 by external review of features 1-5
 **Why it matters:** The reviewer-facing summary of `L39240.CI.6` says a repeat ESI needs 50% improvement for 3 months, but the verbatim text also allows a repeat after 14 days, with a different approach, when the first injection failed and the rationale is documented. Code renders the summary as a fact sentence, so a case relying on the 14-day pathway would show a criterion that seems to contradict the recommendation.
 **Suggested fix:** Rewrite the summary to name both pathways; the seed-data tests keep the verbatim text unchanged.
-**Resolution:**
+**Resolution:** Fixed 2026-12-07, test-first. Rewrote only the `summary` of `L39240.CI.6` in `data/policy/L39240_R5_JF.json` to name both pathways (50% improvement for 3 months, or a repeat after 14 days with a different approach, level or medication and the rationale documented); the verbatim `text` is unchanged. The summary is display-only (criterion fact, gather question, prose-check allowed values); the model input does not include it, so dev-pair runs are unaffected. Every value the extractor finds in the new summary also appears in the verbatim text. Test: `test_ci6_fact_names_both_repeat_pathways`; full suite 233 passed, 15 skipped. A database loaded earlier still holds the old summary until `scripts/load_db.py` is rerun. Awaiting `/audit` to close.
 
 ### F-09 [P2] open - The spend cap preflight ignores input cost
 
@@ -47,13 +47,13 @@
 **Suggested fix:** Pass an input estimate (for example the request's character count or a token count) into the preflight and add its cost, or document the setting as an output-only guard. Add a test at the boundary.
 **Resolution:**
 
-### F-10 [P2] open - The model cannot see whether the claim's diagnosis is covered
+### F-10 [P2] fixed - The model cannot see whether the claim's diagnosis is covered
 
 **File:** backend/decision_context.py:116
 **Found:** 2026-12-05 by external review of features 1-5 (reproduced locally)
 **Why it matters:** `_policy_view` sends only the intro sentence of `A58993.ICD.G1`; its `covered_icd10` list never reaches the model, so it cannot check the claim's ICD-10 codes against the article.
 **Suggested fix:** Compute in code, for each code in `claim.icd10`, whether the active article lists it, and add the result to `derived_by_code`. Add a test for a covered and an uncovered code.
-**Resolution:**
+**Resolution:** Fixed 2026-12-07, test-first. New `icd10_coverage(fields, policy)` in `backend/decision_context.py` checks each `claim.icd10` code against every `covered_icd10` list in the policy in effect and is sent as `derived_by_code.icd10_coverage` (`{"value": [{"code", "covered"}], "computed_from": [...]}`, or null with `missing` naming `claim.icd10` and/or `policy.covered_icd10`). `backend/prompts/decision.md` now explains the value and tells the model not to judge coverage itself. Tests: `test_dev_a_diagnosis_is_on_the_covered_list`, `test_uncovered_diagnosis_is_flagged_by_code` (M54.50 on a copy of DEV-A; no held-out case was loaded or run), `test_coverage_names_what_is_missing`, `test_prompt_explains_the_coverage_check`; full suite 232 passed, 15 skipped. This changes the dev-pair model input and the prompt hash, so the Feature 4 live runs and the Feature 6 repeatability round predate it; rerun the repeatability check (paid, needs approval) before the held-out eval. Awaiting `/audit` to close.
 
 ### F-12 [P3] fixed - "a day-to-day" is read as a one-day duration
 
@@ -87,26 +87,26 @@
 **Suggested fix:** In `_run`, `monkeypatch.setattr("scripts.repeat.load_env", lambda: None)` (or give `main` an `env_path` seam and point it at a missing file). No current requirement is lost.
 **Resolution:** Fixed on `fix/repeat-cap-wording-and-test-env`: an autouse fixture in `tests/test_repeat_script.py` replaces `scripts.repeat.load_env` with a no-op; `test_a_run_leaves_the_environment_unchanged` checks `os.environ` is unchanged after a run. `scripts/repeat.py` still loads `.env` for the CLI.
 
-### F-18 [P3] open - A saved run with a wrong-typed value can stop the whole run import
+### F-18 [P3] fixed - A saved run with a wrong-typed value can stop the whole run import
 
 **File:** backend/db.py:166
 **Found:** 2026-12-05 by /audit (scope: current; lenses: quality, security, performance, tests; independent review)
 **Why it matters:** `import_runs` skips a run only on `psycopg.DataError`. Reproduced in a throwaway test schema: a run whose `ts` is a JSON number raises `DatatypeMismatch`, and one whose `effort` is an object raises `ProgrammingError` (cannot adapt `dict`). Both escape the loop, so every later file in sorted order is not imported, and `scripts/load_db.py` prints only `database error (<class>)` and exits 1 without naming the file. Files before it stay committed and a rerun is idempotent, so nothing is corrupted. Runs come from `save_run`, whose types are controlled, so this needs a hand-edited or foreign file; the spec only requires skipping invalid JSON and missing keys.
 **Suggested fix:** In `import_runs`, catch `psycopg.DataError` and `psycopg.ProgrammingError` (or check that the required keys are strings and `cost_usd` is a number or null before inserting) and skip the file with its name. Add a test with a numeric `ts`. No current requirement is lost.
-**Resolution:**
+**Resolution:** Fixed 2026-12-07, test-first. `import_runs` in `backend/db.py` now also skips a file on `psycopg.errors.DatatypeMismatch` (a number for `ts`) and on a client-side `psycopg.ProgrammingError` with no SQLSTATE (a value psycopg cannot send, such as an object for `effort`), naming the file with the existing reason. A `ProgrammingError` that carries a SQLSTATE, such as a missing `saved_runs` table, is not about one file and still raises. Tests: `test_a_wrong_typed_run_is_skipped_and_later_runs_still_import` (both cases failed first; now the bad file is skipped and the later valid file is stored) and `test_import_without_the_schema_raises_instead_of_skipping`. Full suite 235 passed, 18 skipped; with `CDH_TEST_DATABASE_URL`, 253 passed. Awaiting `/audit` to close.
 
-### F-19 [P3] open - The run list fetches every stored run document only to drop it
+### F-19 [P3] fixed - The run list fetches every stored run document only to drop it
 
 **File:** backend/api.py:88
 **Found:** 2026-12-06 by /audit (scope: current; lenses: quality, security, performance, tests; independent review)
 **Why it matters:** `GET /runs` builds its summaries from `db.list_runs` (backend/db.py:177), which selects `_RUN_COLUMNS` including the full `doc` jsonb for every row, with no limit. The endpoint then keeps only the ten summary columns. Each run doc carries the model prose and call metadata, so the list's database transfer grows with the full size of every saved run, not with the summary it returns. Harmless at today's handful of runs; it is the list the public replay (feature 10) will hit on every load. Unverified at scale: no profiling evidence.
 **Suggested fix:** Give `db.list_runs` the summary columns only (or a `columns` argument used by the API), keeping `get_run` on the full column set. No current requirement is lost.
-**Resolution:**
+**Resolution:** Fixed 2026-12-07, test-first. `backend/db.py` now has `_RUN_LIST_COLUMNS` (every run column except `doc`); `list_runs` selects it, and `get_run` keeps the full set (`_RUN_COLUMNS` = list columns plus `doc`). `GET /runs` already returned only summary keys, so its response is unchanged. Test: `test_run_list_leaves_out_the_full_document` failed first and now passes; `test_both_run_formats_import_once` now reads the stored document through `get_run` instead of the list. Full suite 235 passed, 19 skipped; with `CDH_TEST_DATABASE_URL`, 254 passed. Awaiting `/audit` to close.
 
-### F-20 [P3] open - A case whose payer rule or code table is missing gives an untyped 500
+### F-20 [P3] fixed - A case whose payer rule or code table is missing gives an untyped 500
 
 **File:** backend/api.py:76
 **Found:** 2026-12-06 by /audit (scope: current; lenses: quality, security, performance, tests; independent review)
 **Why it matters:** `get_case` passes `db.get_payer_rule(...)` and `db.get_code_table(conn)` straight to `responsibility`, and both return `None` when the row is absent. `responsibility` then indexes `payer_rule["responsibility_display_label"]` (backend/responsibility.py:16) and `codes["group_codes"]`, raising `TypeError`. The response is Starlette's plain-text "Internal Server Error", outside the spec's `{"detail": ...}` error contract. No secret leaks, and `load_seed` writes cases, payer rules and the code table in one transaction, so this needs a partly loaded or hand-edited database.
 **Suggested fix:** In `get_case`, when either lookup returns `None`, raise `HTTPException(500, "Database error.")` (or return the responsibility view with `missing` naming the absent rule/table), and add a unit test with `get_conn` overridden. No current requirement is lost.
-**Resolution:**
+**Resolution:** Fixed 2026-12-07, test-first. `get_case` in `backend/api.py` now reads the payer rule and code table first and raises `HTTPException(500, "Database error.")` when either is missing, the same fixed JSON message as other database errors, before calling `responsibility`. Test: `test_case_with_missing_lookup_is_a_json_500` (parametrized over a missing payer rule and a missing code table; `get_conn` overridden, no database needed) failed first with a plain-text 500 and now passes. Full suite 235 passed, 15 skipped; with `CDH_TEST_DATABASE_URL` the Feature 7 test files give 35 passed. Awaiting `/audit` to close.
