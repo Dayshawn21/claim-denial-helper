@@ -47,14 +47,6 @@
 **Suggested fix:** In `_run`, `monkeypatch.setattr("scripts.repeat.load_env", lambda: None)` (or give `main` an `env_path` seam and point it at a missing file). No current requirement is lost.
 **Resolution:** Fixed on `fix/repeat-cap-wording-and-test-env`: an autouse fixture in `tests/test_repeat_script.py` replaces `scripts.repeat.load_env` with a no-op; `test_a_run_leaves_the_environment_unchanged` checks `os.environ` is unchanged after a run. `scripts/repeat.py` still loads `.env` for the CLI.
 
-### F-34 [P2] open - Reversed dates render a false week count
-
-**File:** backend/facts.py:61
-**Found:** 2026-12-07 by /audit (scope: backend)
-**Why it matters:** duration_text(-7) returns '-7 days, twenty weeks'. The duration calculation accepts reversed dates and a negative index selects a positive word from NUMBER_WORDS.
-**Suggested fix:** Detect reversed intervals when deriving them and return an explicit inconsistent-date result for rendering.
-**Resolution:**
-
 ### F-35 [P2] open - A legacy appeal can be rebuilt without cited record fields
 
 **File:** backend/api.py:81
@@ -69,4 +61,12 @@
 **Found:** 2026-12-07 by /audit (scope: backend)
 **Why it matters:** With a synthetic empty log and a $0.33 cap, two preflight checks both admitted a 16,000-token call before either completion was logged. Their combined maximum output cost is $0.64. No paid call was made.
 **Suggested fix:** Serialize the cap check through completion logging across CLI processes sharing a log, or atomically reserve each admitted call. Test two overlapping fake calls.
+**Resolution:**
+
+### F-37 [P3] open - The prompt says a null duration means undocumented inputs
+
+**File:** backend/prompts/decision.md:7
+**Found:** 2026-12-07 by /audit (scope: current; all lenses)
+**Why it matters:** After the F-34 fix, `derived_by_code` can send `{"value": null, "reversed": [...]}` when both dates are documented but in the wrong order. The prompt still says "A null value means the inputs it needs are not documented", so the model is told something untrue for that case and may ask staff to gather records that already exist. No seeded case has reversed dates, so no current run is affected. This is still better than before, when the model was sent a negative duration.
+**Suggested fix:** Add one clause to line 7: a null value with `reversed` means the documented dates are in the wrong order. This changes the prompt hash, so it needs the user's decision on whether to re-run the dev-pair repeatability check (10 live calls) afterwards.
 **Resolution:**

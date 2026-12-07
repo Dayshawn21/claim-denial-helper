@@ -76,9 +76,33 @@ def test_care_entry_without_end_date_names_the_missing_date():
 
 @pytest.mark.parametrize("days, text", [(42, "42 days, six weeks"), (78, "78 days"),
                                         (7, "7 days, one week"), (1, "1 day"),
-                                        (168, "168 days, 24 weeks")])
+                                        (168, "168 days, 24 weeks"), (0, "0 days")])
 def test_duration_text(days, text):
     assert duration_text(days) == text
+
+
+@pytest.mark.parametrize("days", [-7, -1])
+def test_duration_text_refuses_a_negative_count(days):
+    with pytest.raises(ValueError):
+        duration_text(days)
+
+
+def test_onset_after_date_of_service_renders_as_inconsistent():
+    case = json.loads(json.dumps(DEV_A))
+    case["record"]["rec.pain.onset_date"]["value"] = "2026-09-08"
+    fact = render_facts(case, None, ["rec.pain.onset_date"])[-1]
+    assert fact["text"] == ("Pain duration on the date of service 2026-09-01: not computable, "
+                            "Pain onset date 2026-09-08 is after Date of service 2026-09-01.")
+    assert "week" not in fact["text"]
+
+
+def test_care_entry_ending_before_it_starts_renders_as_inconsistent():
+    case = json.loads(json.dumps(DEV_A))
+    case["record"]["rec.conservative_care"]["value"][0]["end_date"] = "2026-06-29"
+    text = render_facts(case, None, ["rec.conservative_care"])[0]["text"]
+    assert ("2026-07-06 to 2026-06-29, duration not computable, "
+            "end date is before start date") in text
+    assert " days" not in text
 
 
 @pytest.mark.parametrize("path", ALL_CASES, ids=lambda p: p.stem)

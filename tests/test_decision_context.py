@@ -119,3 +119,25 @@ def test_no_lcd_before_its_effective_date():
 def test_only_dev_cases_load(case_id):
     with pytest.raises(ValueError):
         load_case(case_id)
+
+
+def test_onset_after_date_of_service_is_reversed_not_negative():
+    fields = copy.deepcopy(case_fields(DEV_A))
+    fields["rec.pain.onset_date"]["value"] = "2026-09-08"
+    assert derived(fields)["pain_duration_days"] == {
+        "value": None, "reversed": ["rec.pain.onset_date", "claim.date_of_service"]}
+
+
+def test_same_day_pain_duration_is_zero():
+    fields = copy.deepcopy(case_fields(DEV_A))
+    fields["rec.pain.onset_date"]["value"] = "2026-09-01"
+    assert derived(fields)["pain_duration_days"]["value"] == 0
+
+
+def test_care_entry_ending_before_it_starts_is_reversed():
+    fields = copy.deepcopy(case_fields(DEV_A))
+    fields["rec.conservative_care"]["value"][0]["end_date"] = "2026-06-29"
+    entries = derived(fields)["conservative_care_duration_days"]["value"]
+    assert entries[0] == {"modality": "Physical therapy, 2 visits per week",
+                          "duration_days": None, "reversed": ["start_date", "end_date"]}
+    assert entries[1]["duration_days"] == 42

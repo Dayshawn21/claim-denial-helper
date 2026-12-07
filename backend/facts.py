@@ -55,6 +55,8 @@ def render_value(v) -> str:
 
 def duration_text(days: int) -> str:
     """`42 days, six weeks` when the days divide into whole weeks, else `78 days`."""
+    if days < 0:
+        raise ValueError(f"negative duration: {days} days")
     text = f"{days} day" + ("" if days == 1 else "s")
     if days and days % 7 == 0:
         weeks = days // 7
@@ -84,10 +86,15 @@ def _care_facts(f: dict, durations: list[dict]) -> list[Fact]:
     facts = []
     for i, (entry, d) in enumerate(zip(f["value"], durations)):
         days = d["duration_days"]
+        dates = f"{entry.get('start_date')} to {entry.get('end_date')}"
         missing = " and ".join(k.replace("_", " ") for k in ("start_date", "end_date")
                                if not entry.get(k))
-        span = (f"{entry.get('start_date')} to {entry.get('end_date')} ({duration_text(days)})"
-                if days is not None else f"duration not computable, {missing} not documented")
+        if days is not None:
+            span = f"{dates} ({duration_text(days)})"
+        elif d.get("reversed"):
+            span = f"{dates}, duration not computable, end date is before start date"
+        else:
+            span = f"duration not computable, {missing} not documented"
         text = (f"{f['label']}: {entry.get('modality')}, {span}; "
                 f"outcome: {entry.get('outcome')}{_source(f)}.")
         facts.append(Fact(ref=f"rec.conservative_care[{i}]", text=text))
@@ -98,6 +105,12 @@ def _pain_fact(fields: dict, pain: dict) -> Fact:
     dos = fields["claim.date_of_service"]
     dos_text = f" {dos['value']}" if _documented(dos) else ""
     head = f"Pain duration on the date of service{dos_text}"
+    if pain.get("reversed"):
+        onset_id, dos_id = pain["reversed"]
+        return Fact(ref="derived.pain_duration_days",
+                    text=(f"{head}: not computable, {fields[onset_id]['label']} "
+                          f"{fields[onset_id]['value']} is after {fields[dos_id]['label']} "
+                          f"{fields[dos_id]['value']}."))
     if pain["value"] is None:
         labels = " and ".join(fields[fid]["label"] for fid in pain["missing"])
         return Fact(ref="derived.pain_duration_days",

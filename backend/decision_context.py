@@ -61,10 +61,13 @@ def policy_in_effect(chunks: list[dict], date_of_service: date) -> list[dict]:
 
 
 def derived(fields: dict) -> dict:
-    """Durations in whole days (end minus start), or null with the missing field ids."""
+    """Durations in whole days (end minus start), or null with the missing field ids,
+    or null with `reversed` (start id, end id) when the end comes before the start."""
     dos = _documented_date(fields, "claim.date_of_service")
     onset = _documented_date(fields, "rec.pain.onset_date")
-    if dos and onset:
+    if dos and onset and dos < onset:
+        pain = {"value": None, "reversed": ["rec.pain.onset_date", "claim.date_of_service"]}
+    elif dos and onset:
         pain = {"value": (dos - onset).days,
                 "computed_from": ["rec.pain.onset_date", "claim.date_of_service"]}
     else:
@@ -86,6 +89,10 @@ def _care_durations(fields: dict) -> dict:
             entries.append({"modality": e.get("modality"), "duration_days": None, "missing": missing})
             continue
         days = (date.fromisoformat(e["end_date"]) - date.fromisoformat(e["start_date"])).days
+        if days < 0:
+            entries.append({"modality": e.get("modality"), "duration_days": None,
+                            "reversed": ["start_date", "end_date"]})
+            continue
         entries.append({"modality": e.get("modality"), "duration_days": days})
     return {"value": entries, "computed_from": ["rec.conservative_care"]}
 
