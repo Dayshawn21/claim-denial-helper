@@ -192,3 +192,40 @@ def test_unsupported_written_quantity_is_blocked_at_draft_approval_and_export():
     assert edited["status"] == "blocked" and edited["prose"] == A_PROSE
     approved = approve(review, DEV_A, facts=texts(review), prose=A_PROSE)
     assert export({**approved, "prose": HUNDRED}, DEV_A)["status"] == "blocked"
+
+
+def _saved(review):
+    """A review as a saved run holds it: through JSON the way save_run writes it."""
+    return json.loads(json.dumps(review, default=date.isoformat))
+
+
+def _approved(review, case):
+    return approve(review, case, facts=texts(review), prose=review["prose"])
+
+
+def test_saved_review_exports_the_same_text_as_a_fresh_one():
+    fresh = dev_a_review()
+    saved = _saved(fresh)
+    assert isinstance(saved["deadline"]["deadline"], str)
+    out = export(_approved(saved, DEV_A), DEV_A)
+    assert out["status"] == "exported"
+    assert out["text"] == export(_approved(fresh, DEV_A), DEV_A)["text"]
+    assert out["text"].endswith("Redetermination deadline: 2027-01-25")
+
+
+def test_saved_review_without_a_deadline_exports_the_missing_line():
+    case = json.loads(json.dumps(DEV_A))
+    case["remit"]["remit.notice_date"]["documented"] = False
+    saved = _saved(build_review(decided("DEV-A", "appeal", ["rec.conservative_care",
+                                                            "rec.pain.onset_date"], A_PROSE),
+                                case))
+    out = export(_approved(saved, case), case)
+    assert out["text"].endswith("Redetermination deadline: not computable, missing "
+                                + ", ".join(saved["deadline"]["missing"]))
+
+
+def test_stored_deadline_that_is_not_a_date_is_refused_at_export():
+    saved = _saved(dev_a_review())
+    saved["deadline"]["deadline"] = "next Tuesday"
+    with pytest.raises(ValueError):
+        export(_approved(saved, DEV_A), DEV_A)

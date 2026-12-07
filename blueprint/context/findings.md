@@ -47,14 +47,6 @@
 **Suggested fix:** In `_run`, `monkeypatch.setattr("scripts.repeat.load_env", lambda: None)` (or give `main` an `env_path` seam and point it at a missing file). No current requirement is lost.
 **Resolution:** Fixed on `fix/repeat-cap-wording-and-test-env`: an autouse fixture in `tests/test_repeat_script.py` replaces `scripts.repeat.load_env` with a no-op; `test_a_run_leaves_the_environment_unchanged` checks `os.environ` is unchanged after a run. `scripts/repeat.py` still loads `.env` for the CLI.
 
-### F-33 [P2] open - Export crashes on a saved review with a computed deadline
-
-**File:** backend/review.py:139
-**Found:** 2026-12-07 by /audit (scope: backend)
-**Why it matters:** After serializing a normal DEV-A review the same way as save_run and reading it back, approval succeeded but export raised AttributeError because the deadline is an ISO string.
-**Suggested fix:** Normalize the persisted date on read or format both supported representations. Test the save/read/approve/export round trip.
-**Resolution:**
-
 ### F-34 [P2] open - Reversed dates render a false week count
 
 **File:** backend/facts.py:61

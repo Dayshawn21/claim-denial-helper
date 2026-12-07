@@ -137,7 +137,10 @@ def approve(review: Review, case: dict, *, facts: list[str], prose: str) -> Revi
 
 def _deadline_line(deadline: dict) -> str:
     if "deadline" in deadline:
-        return f"Redetermination deadline: {deadline['deadline'].isoformat()}"
+        # A fresh review holds a date; a saved one holds the ISO string it was written as.
+        d = deadline["deadline"]
+        d = date.fromisoformat(d) if isinstance(d, str) else d
+        return f"Redetermination deadline: {d.isoformat()}"
     return "Redetermination deadline: not computable, missing " + ", ".join(deadline["missing"])
 
 
