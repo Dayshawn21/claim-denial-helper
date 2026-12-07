@@ -7,3 +7,7 @@ node_modules/
 .next/
 *.egg-info/
 var/
+
+# Impeccable design working files (decision sketches, review screenshots)
+.impeccable/mocks/
+.impeccable/review/
