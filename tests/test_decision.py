@@ -122,3 +122,33 @@ def test_appeal_on_a_code_rule_is_rejected_but_correct_is_not():
     assert parse_decision(appeal, ctx) == (None, "an appeal cannot rest on a code rule")
     correct = json.dumps({**VALID, "action": "correct", "criterion_id": "CODE.RARC.MA130"})
     assert parse_decision(correct, ctx)[1] is None
+
+
+def _with_ma130(case):
+    case = json.loads(json.dumps(case))
+    case["remit"]["remit.rarc"]["value"] = ["N115", "MA130"]
+    return case
+
+
+MA130_CTX = build_context(_with_ma130(load_case("DEV-A")), load_policy(), load_codes())
+
+
+def test_no_appeal_codes_come_from_the_remittance():
+    assert CTX["no_appeal_codes"] == []
+    assert MA130_CTX["no_appeal_codes"] == ["MA130"]
+    assert "no_appeal_codes" not in MA130_CTX["model_input"]
+
+
+def test_appeal_on_a_valid_lcd_criterion_is_rejected_when_the_remit_has_no_appeal_rights():
+    assert parse_decision(json.dumps(VALID), MA130_CTX) == (
+        None, "the remittance says the claim has no appeal rights (MA130)")
+    for action in ("correct", "gather"):
+        assert parse_decision(json.dumps({**VALID, "action": action}), MA130_CTX)[1] is None
+
+
+def test_decide_gives_no_draft_for_an_appeal_without_appeal_rights(monkeypatch):
+    monkeypatch.setattr(decision, "load_case", lambda cid: _with_ma130(load_case(cid)))
+    result = decide("DEV-A", call=FakeCall(text=json.dumps(VALID)))
+    assert result["outcome"] == "no_decision"
+    assert result["reason"] == (
+        NO_DRAFT + "the remittance says the claim has no appeal rights (MA130)")

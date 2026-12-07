@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 import pytest
@@ -152,3 +153,42 @@ def test_appeal_on_a_code_rule_is_blocked():
                                   criterion="CODE.RARC.MA130"), DEV_A)
     assert (review["status"], review["outcome"]) == ("blocked", "blocked")
     assert review["reason"] == "No draft generated: an appeal cannot rest on a code rule"
+
+
+def _dev_a_with_ma130():
+    case = json.loads(json.dumps(DEV_A))
+    case["remit"]["remit.rarc"]["value"] = ["N115", "MA130"]
+    return case
+
+
+def test_appeal_on_a_valid_lcd_criterion_is_blocked_when_the_remit_has_no_appeal_rights():
+    review = build_review(decided("DEV-A", "appeal", ["rec.conservative_care",
+                                                      "rec.pain.onset_date"], A_PROSE),
+                          _dev_a_with_ma130())
+    assert (review["status"], review["outcome"]) == ("blocked", "blocked")
+    assert review["reason"] == (
+        "No draft generated: the remittance says the claim has no appeal rights (MA130)")
+    assert review["facts"] == [] and review["check"] is None
+
+
+def test_correct_and_gather_still_draft_when_the_remit_has_no_appeal_rights():
+    case = _dev_a_with_ma130()
+    correct = build_review(decided("DEV-A", "correct", ["remit.rarc"], "Fix and resubmit.",
+                                   criterion="CODE.RARC.MA130"), case)
+    gather = build_review(decided("DEV-A", "gather", ["rec.conservative_care"], A_PROSE), case)
+    assert correct["outcome"] == "correction_note"
+    assert gather["outcome"] == "documentation_question"
+
+
+HUNDRED = "The patient attended one hundred appointments."
+
+
+def test_unsupported_written_quantity_is_blocked_at_draft_approval_and_export():
+    draft = build_review(decided("DEV-A", "appeal", ["rec.conservative_care",
+                                                     "rec.pain.onset_date"], HUNDRED), DEV_A)
+    assert draft["outcome"] == "blocked"
+    review = dev_a_review()
+    edited = approve(review, DEV_A, facts=texts(review), prose=HUNDRED)
+    assert edited["status"] == "blocked" and edited["prose"] == A_PROSE
+    approved = approve(review, DEV_A, facts=texts(review), prose=A_PROSE)
+    assert export({**approved, "prose": HUNDRED}, DEV_A)["status"] == "blocked"

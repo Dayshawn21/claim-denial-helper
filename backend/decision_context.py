@@ -108,6 +108,17 @@ def icd10_coverage(fields: dict, policy: list[dict]) -> dict:
             "computed_from": ["claim.icd10", *(c["criterion_id"] for c in lists)]}
 
 
+# RARCs that say the claim has no appeal rights: it must be corrected and resubmitted.
+NO_APPEAL_RARCS = ("MA130",)
+
+
+def no_appeal_codes(fields: dict) -> list[str]:
+    """The listed RARCs that rule out an appeal. Read whatever `documented` says, so
+    a listed code always counts."""
+    listed = (fields.get("remit.rarc") or {}).get("value") or []
+    return [c for c in listed if c in NO_APPEAL_RARCS]
+
+
 def remit_codes(fields: dict, codes: dict) -> list[dict]:
     out = []
     group = fields.get("remit.group_code", {}).get("value")
@@ -153,4 +164,5 @@ def build_context(case: dict, chunks: list[dict], codes: dict) -> dict:
     allowed_criteria += [e["criterion_id"] for e in codes_view if "criterion_id" in e]
     return {"model_input": model_input, "date_of_service": dos,
             "has_lcd": any(c["source_type"] == "LCD" for c in policy),
-            "allowed_criterion_ids": allowed_criteria, "allowed_field_ids": list(fields)}
+            "allowed_criterion_ids": allowed_criteria, "allowed_field_ids": list(fields),
+            "no_appeal_codes": no_appeal_codes(fields)}

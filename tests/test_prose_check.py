@@ -117,3 +117,38 @@ def test_day_to_day_is_not_a_duration_but_a_month_still_is():
     assert check({"prose": "Pain limits activity on a day-to-day basis."}, A_ALLOWED)["passed"]
     for text in ("a month", "a-month", "a month-long course", "a week-long trial"):
         assert not check({"prose": f"It lasted {text}."}, A_ALLOWED)["passed"]
+
+
+@pytest.mark.parametrize("text, value", [
+    ("one hundred", 100), ("a hundred", 100), ("thirty-five", 35), ("thirty five", 35),
+    ("two thousand", 2000), ("one hundred and five", 105), ("5 thousand", 5000),
+    ("two thousand five hundred", 2500), ("Ninety-Nine", 99),
+])
+def test_a_run_of_number_words_is_one_quantity(text, value):
+    assert extract(f"It took {text} visits.") == [(("number", Decimal(value)), text)]
+
+
+@pytest.mark.parametrize("text, days", [
+    ("thirty-five days", 35), ("one hundred days", 100), ("twenty-one weeks", 147),
+    ("a hundred days", 100),
+])
+def test_a_run_of_number_words_is_one_duration_quantity(text, days):
+    assert extract(text) == [(("duration", ("days", days)), text)]
+
+
+@pytest.mark.parametrize("text, tokens", [
+    ("six and seven", [("number", Decimal(6)), ("number", Decimal(7))]),
+    ("two three-week courses", [("duration", ("days", 21)), ("number", Decimal(2))]),
+])
+def test_number_words_outside_a_quantity_stay_separate(text, tokens):
+    assert [tok for tok, _ in extract(text)] == tokens
+
+
+def test_unsupported_written_quantity_is_blocked():
+    result = check({"prose": "The patient attended one hundred appointments."}, A_ALLOWED)
+    assert result["mismatches"] == [{"where": "prose", "kind": "number", "text": "one hundred"}]
+
+
+def test_written_quantity_matches_a_stored_number():
+    assert check({"prose": "Billed six hundred fifty dollars."},
+                 allowed_values(DEV_A, None, ["claim.lines"]))["passed"]

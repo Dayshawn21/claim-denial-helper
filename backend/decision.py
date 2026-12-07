@@ -15,6 +15,7 @@ ACTIONS = ("correct", "gather", "appeal")
 NO_DRAFT = "No draft generated: "
 APPEAL_NEEDS_CRITERION = "an appeal must cite a policy criterion"
 APPEAL_ON_CODE_RULE = "an appeal cannot rest on a code rule"
+APPEAL_WITHOUT_RIGHTS = "the remittance says the claim has no appeal rights ({codes})"
 MAX_TOKENS = 16000
 _KEYS = {"action", "criterion_id", "field_ids", "prose"}
 
@@ -59,11 +60,15 @@ def _policy_gap(ctx: dict) -> str | None:
     return None
 
 
-def appeal_problem(action: str, criterion_id: str | None) -> str | None:
+def appeal_problem(action: str, criterion_id: str | None,
+                   no_appeal_codes: list[str] | tuple[str, ...] = ()) -> str | None:
     """An appeal must rest on a policy criterion, never on a remit code rule such as
-    CODE.RARC.MA130, which says the claim has no appeal rights."""
+    CODE.RARC.MA130, and is ruled out whatever it cites when the remittance carries
+    a code that says the claim has no appeal rights."""
     if action != "appeal":
         return None
+    if no_appeal_codes:
+        return APPEAL_WITHOUT_RIGHTS.format(codes=", ".join(no_appeal_codes))
     if criterion_id is None:
         return APPEAL_NEEDS_CRITERION
     if criterion_id.startswith("CODE."):
@@ -84,7 +89,7 @@ def parse_decision(text: str | None, ctx: dict) -> tuple[dict | None, str | None
     crit = data["criterion_id"]
     if crit is not None and crit not in ctx["allowed_criterion_ids"]:
         return None, f"unknown criterion id {crit!r}"
-    problem = appeal_problem(data["action"], crit)
+    problem = appeal_problem(data["action"], crit, ctx["no_appeal_codes"])
     if problem:
         return None, problem
     fids = data["field_ids"]
