@@ -123,6 +123,12 @@ def test_synthetic_correction_rebuilds_to_a_correction_note():
     ({**feature4_run(), "criterion_id": "NOPE.1"}, "DEV-B"),
     (feature4_run(), None),
     ({k: v for k, v in feature4_run().items() if k != "field_ids"}, "DEV-B"),
+    # F-30: an imported run file can hold any JSON type for the decision's text fields.
+    # An appeal checks the criterion id's prefix, so these reached a string method.
+    ({**feature4_run(), "action": "appeal", "criterion_id": 5}, "DEV-B"),
+    ({**feature4_run(), "action": "appeal", "criterion_id": ["L39240.CI.1.c"]}, "DEV-B"),
+    ({**feature4_run(), "action": ["gather"]}, "DEV-B"),
+    ({**feature4_run(), "prose": {"text": "x"}}, "DEV-B"),
 ])
 def test_no_review_when_it_cannot_be_built(doc, case):
     assert api.run_review(doc, load_case(case) if case else None,

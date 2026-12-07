@@ -25,6 +25,7 @@ RUN_SUMMARY_KEYS = ("id", "case_id", "ts", "decision_outcome", "action", "criter
                     "review_outcome", "response_model", "effort", "cost_usd")
 RUN_DETAIL_KEYS = RUN_SUMMARY_KEYS + ("source_file", "prompt_sha256", "doc")
 DECISION_KEYS = ("case_id", "outcome", "action", "criterion_id", "field_ids", "prose", "reason")
+TEXT_DECISION_KEYS = ("action", "criterion_id", "prose")
 
 
 class DatabaseUnavailable(Exception):
@@ -71,6 +72,9 @@ def run_review(doc: dict, case: dict | None, policy: list[dict],
     if isinstance(doc.get("review"), dict):
         return doc["review"], "stored"
     if case is None or any(k not in doc for k in DECISION_KEYS):
+        return None, None
+    # A run file is imported as is, so its text fields can hold any JSON type.
+    if any(not (doc[k] is None or isinstance(doc[k], str)) for k in TEXT_DECISION_KEYS):
         return None, None
     decision = {k: doc[k] for k in DECISION_KEYS} | {"call": doc.get("call")}
     try:
