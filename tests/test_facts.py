@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from backend.decision_context import DATA, case_fields, load_case, load_policy
-from backend.facts import duration_text, render_facts
+from backend.facts import criterion_fact, duration_text, render_facts
 
 DEV_A = load_case("DEV-A")
 DEV_B = load_case("DEV-B")
@@ -33,6 +33,13 @@ def test_dev_b_missing_care_is_not_documented():
     assert facts[1] == {"ref": "rec.conservative_care",
                         "text": "Noninvasive conservative care: not documented in the record."}
     assert len(facts) == 2
+
+
+def test_ci6_fact_names_both_repeat_pathways():
+    ci6 = next(c for c in load_policy() if c["criterion_id"] == "L39240.CI.6")
+    text = criterion_fact(ci6)["text"]
+    assert "50%" in text and "3 months" in text  # the first injection worked
+    assert "14 days" in text and "different approach" in text  # the first injection failed
 
 
 def test_no_criterion_renders_no_criterion_sentence():
