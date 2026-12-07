@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 
 from backend import api, db
 from backend.decision_context import DATA, load_policy
-from tests.test_db import SECRET_URL, needs_db, schema_url, test_schema, write_runs  # noqa: F401
+from backend.decision_context import load_case, policy_in_effect
+from tests.test_db import (SECRET_URL, feature4_run, needs_db, schema_url,  # noqa: F401
+                           test_schema, write_runs)
 
 CASE_FILES = sorted((DATA / "cases").glob("*/*.json"))
 
@@ -66,6 +68,124 @@ def test_case_with_missing_lookup_is_a_json_500(monkeypatch, no_overrides, absen
     r = TestClient(api.app, raise_server_exceptions=False).get("/cases/DEV-A")
     assert r.status_code == 500
     assert r.json() == {"detail": "Database error."}
+
+
+CODES = read(DATA / "codes" / "carc_rarc.json")
+DETAIL_KEYS = set(api.RUN_DETAIL_KEYS) | {"review", "review_source", "code_rule"}
+
+
+def in_effect(case_id):
+    """The seed policy chunks in effect on the case's date of service."""
+    dos = load_case(case_id)["claim"]["claim.date_of_service"]["value"]
+    return policy_in_effect(load_policy(), date.fromisoformat(dos))
+
+
+def correction_run():
+    """A synthetic decided correction on DEV-A, built here; never a held-out case."""
+    return {**feature4_run(), "case_id": "DEV-A", "action": "correct",
+            "criterion_id": "CODE.RARC.MA130", "field_ids": ["remit.rarc"],
+            "prose": "The remittance remark codes call for a corrected claim, not an appeal.",
+            "ts": "2026-12-05T03:30:00+00:00"}
+
+
+def test_stored_review_is_returned_unchanged():
+    stored = {"outcome": "appeal_draft", "status": "draft", "anything": [1, 2]}
+    doc = {**feature4_run(), "review": stored}
+    assert (api.run_review(doc, load_case("DEV-B"), in_effect("DEV-B"), CODES)
+            == (stored, "stored"))
+
+
+def test_decision_saved_before_review_is_rebuilt():
+    doc = {**feature4_run(), "prose": "The record does not document conservative care."}
+    review, source = api.run_review(doc, load_case("DEV-B"), in_effect("DEV-B"), CODES)
+    assert source == "rebuilt"
+    assert review["outcome"] == "documentation_question" and review["status"] == "draft"
+    assert review["facts"] and review["question"].startswith("Please provide documentation")
+    assert review["deadline"]["deadline"] == date(2027, 1, 25)
+
+
+def test_no_decision_rebuilds_to_no_draft_with_a_deadline():
+    doc = {**feature4_run(), "outcome": "no_decision", "action": None, "criterion_id": None,
+           "field_ids": None, "prose": None, "reason": "No draft generated: blocked_by_cap: x"}
+    review, source = api.run_review(doc, load_case("DEV-B"), in_effect("DEV-B"), CODES)
+    assert source == "rebuilt" and review["outcome"] == "no_draft"
+    assert review["reason"] == "No draft generated: blocked_by_cap: x"
+    assert review["deadline"]["deadline"] == date(2027, 1, 25)
+
+
+def test_synthetic_correction_rebuilds_to_a_correction_note():
+    review, source = api.run_review(correction_run(), load_case("DEV-A"), in_effect("DEV-A"), CODES)
+    assert source == "rebuilt" and review["outcome"] == "correction_note"
+    assert [f["ref"] for f in review["facts"]] == ["CODE.RARC.MA130", "remit.rarc"]
+
+
+@pytest.mark.parametrize("doc, case", [
+    ({**feature4_run(), "criterion_id": "NOPE.1"}, "DEV-B"),
+    (feature4_run(), None),
+    ({k: v for k, v in feature4_run().items() if k != "field_ids"}, "DEV-B"),
+])
+def test_no_review_when_it_cannot_be_built(doc, case):
+    assert api.run_review(doc, load_case(case) if case else None,
+                          in_effect(case) if case else [], CODES) == (None, None)
+
+
+def test_rebuild_refuses_a_criterion_not_in_effect_on_the_date_of_service():
+    # F-21: L39240 starts 2026-04-16, so nothing of it applies to a 2000-01-01 service.
+    case = load_case("DEV-B")
+    case["claim"]["claim.date_of_service"]["value"] = "2000-01-01"
+    policy = policy_in_effect(load_policy(), date(2000, 1, 1))
+    doc = {**feature4_run(), "prose": "The record does not document conservative care."}
+    assert api.run_review(doc, case, policy, CODES) == (None, None)
+
+
+def test_a_code_rule_needs_no_policy_in_effect():
+    review, source = api.run_review(correction_run(), load_case("DEV-A"), [], CODES)
+    assert source == "rebuilt" and review["outcome"] == "correction_note"
+
+
+def test_rebuilt_correction_uses_the_code_table_it_is_given():
+    # F-24: the note's fact and its clickable citation must read the same (database) rule.
+    codes = json.loads(json.dumps(CODES))
+    codes["rarc"]["MA130"]["paraphrase"] = "Edited paraphrase in the database."
+    review, _ = api.run_review(correction_run(), load_case("DEV-A"), in_effect("DEV-A"), codes)
+    assert "Edited paraphrase in the database." in review["facts"][0]["text"]
+    assert api.code_rule("CODE.RARC.MA130", codes)["paraphrase"] == "Edited paraphrase in the database."
+
+
+def dated(value, documented=True):
+    return {"claim": {"claim.date_of_service": {"label": "Date of service",
+                                                "documented": documented, "value": value}}}
+
+
+@pytest.mark.parametrize("case", [
+    None,
+    {"claim": {}},
+    dated("2026-09-01", documented=False),
+    dated(None),
+    dated(20260901),
+    dated("2026-13-01"),
+    dated(""),
+])
+def test_policy_for_a_rebuild_needs_a_documented_valid_date(monkeypatch, case):
+    # F-28: without a usable date of service no policy is in effect, and no query runs.
+    calls = []
+    monkeypatch.setattr(db, "policy_in_effect", lambda conn, dos: calls.append(dos) or ["x"])
+    assert api._policy_for(object(), case) == [] and calls == []
+
+
+def test_policy_for_a_rebuild_queries_the_documented_date(monkeypatch):
+    calls = []
+    monkeypatch.setattr(db, "policy_in_effect", lambda conn, dos: calls.append(dos) or ["chunk"])
+    assert api._policy_for(object(), dated("2026-09-01")) == ["chunk"]
+    assert calls == [date(2026, 9, 1)]
+
+
+def test_code_rule_lookup():
+    assert api.code_rule("CODE.RARC.MA130", CODES) == {
+        "criterion_id": "CODE.RARC.MA130", "code_type": "RARC", "code": "MA130",
+        "paraphrase": CODES["rarc"]["MA130"]["paraphrase"]}
+    assert api.code_rule("L39240.CI.1.c", CODES) is None
+    assert api.code_rule(None, CODES) is None
 
 
 @pytest.fixture
@@ -157,10 +277,33 @@ def test_runs_list_and_detail(client, loaded, tmp_path):
     assert client.get("/runs?case_id=HO-01").json() == []
 
     detail = client.get(f"/runs/{dev_a[0]['id']}").json()
-    assert set(detail) == set(api.RUN_DETAIL_KEYS)
+    assert set(detail) == DETAIL_KEYS
     assert detail["source_file"] == current.name
     assert detail["doc"] == read(current)
     assert detail["review_outcome"] == "appeal_draft"
+    assert detail["review_source"] == "stored" and detail["review"] == read(current)["review"]
+    assert detail["code_rule"] is None  # an LCD criterion resolves through /policy
+
+    dev_b = client.get("/runs?case_id=DEV-B").json()
+    old_detail = client.get(f"/runs/{dev_b[0]['id']}").json()
+    assert old_detail["review_source"] == "rebuilt"
+    # The fixture prose says "six weeks", which no cited fact states: the rebuild blocks it.
+    assert old_detail["review"]["outcome"] == "blocked"
+    assert old_detail["review"]["check"]["mismatches"]
+    assert old_detail["review"]["deadline"]["deadline"] == "2027-01-25"
+    assert load_case("DEV-B")["label"]["note"] not in json.dumps(old_detail)  # no answer key
+
+
+@needs_db
+def test_correction_run_detail_has_its_code_rule(client, loaded, tmp_path):
+    (tmp_path / "DEV-A-correction.json").write_text(json.dumps(correction_run()),
+                                                    encoding="utf-8")
+    db.import_runs(loaded, tmp_path)
+    [run] = client.get("/runs?case_id=DEV-A").json()
+    detail = client.get(f"/runs/{run['id']}").json()
+    assert detail["review_source"] == "rebuilt"
+    assert detail["review"]["outcome"] == "correction_note"
+    assert detail["code_rule"] == api.code_rule("CODE.RARC.MA130", CODES)
 
 
 @needs_db

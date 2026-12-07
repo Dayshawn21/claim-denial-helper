@@ -37,15 +37,21 @@ class ExportResult(TypedDict, total=False):
     reason: str
 
 
-def find_criterion(criterion_id: str | None) -> dict | None:
-    """A policy chunk, or a code rule from the code table shaped like one."""
+def find_criterion(criterion_id: str | None, policy: list[dict] | None = None,
+                   codes: dict | None = None) -> dict | None:
+    """A policy chunk, or a code rule from the code table shaped like one.
+
+    `policy` limits the search to the chunks given, such as those in effect on the
+    date of service, and `codes` is the code table to read; by default the seed
+    files are used.
+    """
     if criterion_id is None:
         return None
-    for chunk in load_policy():
+    for chunk in load_policy() if policy is None else policy:
         if chunk["criterion_id"] == criterion_id:
             return chunk
     for kind in ("carc", "rarc"):
-        for code, info in load_codes()[kind].items():
+        for code, info in ((codes if codes is not None else load_codes()).get(kind) or {}).items():
             if info.get("criterion_id") == criterion_id:
                 return {"criterion_id": criterion_id, "document_id": kind.upper(),
                         "version": "", "section": code, "summary": info["paraphrase"],
@@ -81,12 +87,13 @@ def _texts(review: Review) -> dict[str, str]:
     return texts
 
 
-def _recheck(review: Review, case: dict) -> CheckResult:
-    allowed = allowed_values(case, find_criterion(review["criterion_id"]), review["field_ids"])
+def _recheck(review: Review, case: dict, criterion: dict | None) -> CheckResult:
+    allowed = allowed_values(case, criterion, review["field_ids"])
     return check(_texts(review), allowed)
 
 
-def build_review(decision: Decision, case: dict) -> Review:
+def build_review(decision: Decision, case: dict, *, policy: list[dict] | None = None,
+                 codes: dict | None = None) -> Review:
     review = Review(case_id=decision["case_id"], action=decision["action"],
                     criterion_id=decision["criterion_id"], field_ids=decision["field_ids"] or [],
                     status="no_draft", outcome="no_draft", facts=[], prose=decision["prose"],
@@ -98,11 +105,11 @@ def build_review(decision: Decision, case: dict) -> Review:
     if problem:
         review.update(status="blocked", outcome="blocked", reason=NO_DRAFT + problem)
         return review
-    criterion = find_criterion(decision["criterion_id"])
+    criterion = find_criterion(decision["criterion_id"], policy, codes)
     review["facts"] = render_facts(case, criterion, review["field_ids"])
     if decision["action"] == "gather":
         review["question"] = _question(case, criterion, review["field_ids"])
-    review["check"] = _recheck(review, case)
+    review["check"] = _recheck(review, case, criterion)
     if review["check"]["passed"]:
         review.update(status="draft", outcome=OUTCOME_BY_ACTION[decision["action"]])
     else:
@@ -120,7 +127,7 @@ def approve(review: Review, case: dict, *, facts: list[str], prose: str) -> Revi
     edited_facts = [Fact(ref=refs[i] if i < len(refs) else "added", text=text)
                     for i, text in enumerate(facts)]
     edited = Review(**{**review, "facts": edited_facts, "prose": prose})
-    result = _recheck(edited, case)
+    result = _recheck(edited, case, find_criterion(edited["criterion_id"]))
     if not result["passed"]:
         return Review(**{**review, "status": "blocked", "check": result,
                          "reason": "The edits contain values that are not among the cited facts."})
@@ -136,7 +143,7 @@ def _deadline_line(deadline: dict) -> str:
 def export(review: Review, case: dict) -> ExportResult:
     if review["status"] != "approved":
         return ExportResult(status="refused", reason="Only an approved review can be exported.")
-    result = _recheck(review, case)
+    result = _recheck(review, case, find_criterion(review["criterion_id"]))
     if not result["passed"]:
         return ExportResult(status="blocked", check=result)
     lines = [f"Recommended action: {review['action']}", ""]

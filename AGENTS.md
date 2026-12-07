@@ -101,8 +101,9 @@ Model calls go through `backend/llm.py`. They are refused unless
 `CDH_DAILY_SPEND_CAP_USD` is set, and logged to `var/model_calls.jsonl`
 (override with `CDH_CALL_LOG`).
 
-No build, lint or Verify command yet: the Next.js frontend is not scaffolded.
-Add them here when it lands.
+- Frontend setup: `npm --prefix frontend install` (Next.js 16, App Router, TypeScript, plain CSS)
+- Frontend dev server: `npm --prefix frontend run dev` (http://localhost:3000; needs the API dev server running; `CDH_API_URL` overrides the API address, default http://127.0.0.1:8000; the browser never calls the API directly)
+- Verify: `.venv/Scripts/python -m pytest` then `npm --prefix frontend run lint` then `npm --prefix frontend run build`
 
 Browser testing is also opt-in. Run `/tests browser` or `$tests browser` to add
 or normalize a browser harness and document its exact command as `Browser

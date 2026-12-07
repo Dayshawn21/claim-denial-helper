@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 
 from backend import db
 from backend.responsibility import responsibility
+from backend.review import build_review
 
 app = FastAPI(title="Claim Denial Helper API")
 
@@ -23,6 +24,7 @@ BIGINT_MAX = 2**63 - 1
 RUN_SUMMARY_KEYS = ("id", "case_id", "ts", "decision_outcome", "action", "criterion_id",
                     "review_outcome", "response_model", "effort", "cost_usd")
 RUN_DETAIL_KEYS = RUN_SUMMARY_KEYS + ("source_file", "prompt_sha256", "doc")
+DECISION_KEYS = ("case_id", "outcome", "action", "criterion_id", "field_ids", "prose", "reason")
 
 
 class DatabaseUnavailable(Exception):
@@ -53,6 +55,52 @@ def _database_error(request, exc):
 def _public_case(doc: dict) -> dict:
     """The one place the answer key is removed. Field-level `label`s stay."""
     return {k: v for k, v in doc.items() if k != "label"}
+
+
+def run_review(doc: dict, case: dict | None, policy: list[dict],
+               codes: dict | None) -> tuple[dict | None, str | None]:
+    """The review stored in a saved run, else one rebuilt by code from its decision.
+
+    Runs saved before review existed have no `review`; the rebuild is a view and is
+    never written back. `policy` is the chunks in effect on the case's date of
+    service: a cited policy criterion must be among them, so the facts, the prose
+    check and the evidence all use the same applicable text. `codes` is the code
+    table from the database, which `code_rule` also reads. Returns (None, None)
+    when no review can be produced.
+    """
+    if isinstance(doc.get("review"), dict):
+        return doc["review"], "stored"
+    if case is None or any(k not in doc for k in DECISION_KEYS):
+        return None, None
+    decision = {k: doc[k] for k in DECISION_KEYS} | {"call": doc.get("call")}
+    try:
+        return build_review(decision, case, policy=policy, codes=codes or {}), "rebuilt"
+    except (KeyError, ValueError, TypeError):
+        return None, None
+
+
+def _policy_for(conn, case: dict | None) -> list[dict]:
+    """Policy chunks in effect on the case's documented date of service, else none."""
+    field = ((case or {}).get("claim") or {}).get("claim.date_of_service") or {}
+    if not field.get("documented") or not isinstance(field.get("value"), str):
+        return []
+    try:
+        dos = date.fromisoformat(field["value"])
+    except ValueError:
+        return []
+    return db.policy_in_effect(conn, dos)
+
+
+def code_rule(criterion_id: str | None, codes: dict | None) -> dict | None:
+    """The CARC/RARC entry a code-rule criterion id points at, else None."""
+    if criterion_id is None or not codes:
+        return None
+    for kind in ("carc", "rarc"):
+        for code, info in (codes.get(kind) or {}).items():
+            if info.get("criterion_id") == criterion_id:
+                return {"criterion_id": criterion_id, "code_type": kind.upper(), "code": code,
+                        "paraphrase": info.get("paraphrase")}
+    return None
 
 
 def _run(row: dict, keys: tuple[str, ...]) -> dict:
@@ -97,4 +145,10 @@ def get_run(run_id: int = Path(ge=1, le=BIGINT_MAX), conn=Depends(get_conn)):
     row = db.get_run(conn, run_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Run not found.")
-    return _run(row, RUN_DETAIL_KEYS)
+    out = _run(row, RUN_DETAIL_KEYS)
+    case = db.get_case(conn, row["case_id"])
+    codes = db.get_code_table(conn)
+    out["review"], out["review_source"] = run_review(row["doc"], case, _policy_for(conn, case),
+                                                     codes)
+    out["code_rule"] = code_rule(row["criterion_id"], codes)
+    return out

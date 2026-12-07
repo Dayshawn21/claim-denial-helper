@@ -1,7 +1,7 @@
 # Coding Standards
 
-> Matches the code as it exists (Python backend, pytest, JSON seed data). The
-> frontend is not scaffolded yet; add Next.js conventions when it is.
+> Matches the code as it exists (Python backend, pytest, JSON seed data, Next.js
+> frontend).
 
 ## Project rules (from KICKOFF.md)
 
@@ -30,7 +30,11 @@
 ## File Organization
 
 - `backend/` - Python package (FastAPI app and domain logic as it lands)
-- `frontend/` - Next.js app (not scaffolded yet)
+- `frontend/` - Next.js 16 app (App Router, TypeScript, plain CSS in `app/globals.css`).
+  Pages are server components that read the API through `frontend/lib/api.ts`
+  (server-only, `CDH_API_URL`); client components hold UI state only. The frontend
+  shows API values and never computes dates or writes fact sentences. No frontend
+  unit tests: UI is verified by lint, build and page evidence.
 - `data/` - seed JSON: `policy/`, `payer/`, `codes/`, `cases/dev/`, `cases/heldout/`
 - `tests/` - pytest files, `tests/test_<module>.py`
 

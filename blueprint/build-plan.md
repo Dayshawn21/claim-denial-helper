@@ -14,7 +14,7 @@ item. Do not renumber completed features.
 - [x] 7. **Storage and API** - FastAPI + Postgres for cases, policy chunks filtered by date of service, saved runs; responsibility from group code
   - [x] 7a. **Postgres storage** - schema, idempotent seed and saved-run loader, policy chunks filtered by date of service (plain SQL + psycopg; hosted Postgres such as Neon via `DATABASE_URL`)
   - [x] 7b. **API** - FastAPI read endpoints for cases, policy in effect, saved runs; responsibility from group code
-- [ ] 8. **Review screen** - Next.js view with recommendation, deadline, responsibility and clickable cited evidence
+- [x] 8. **Review screen** - Next.js view with recommendation, deadline, responsibility and clickable cited evidence
 - [ ] 9. **Held-out eval** - one pytest command, run once, markdown results table with counts and one line per miss
 - [ ] 10. **Public replay** - case picker over saved runs labeled with model id, effort and cost; no free text; local free-text intake behind a flag
 - [ ] 11. **README and walkthrough** - results table at the top, 60-second video, résumé bullet filled with real numbers

@@ -103,10 +103,27 @@
 **Suggested fix:** Give `db.list_runs` the summary columns only (or a `columns` argument used by the API), keeping `get_run` on the full column set. No current requirement is lost.
 **Resolution:** Fixed 2026-12-07, test-first. `backend/db.py` now has `_RUN_LIST_COLUMNS` (every run column except `doc`); `list_runs` selects it, and `get_run` keeps the full set (`_RUN_COLUMNS` = list columns plus `doc`). `GET /runs` already returned only summary keys, so its response is unchanged. Test: `test_run_list_leaves_out_the_full_document` failed first and now passes; `test_both_run_formats_import_once` now reads the stored document through `get_run` instead of the list. Full suite 235 passed, 19 skipped; with `CDH_TEST_DATABASE_URL`, 254 passed. Awaiting `/audit` to close.
 
-### F-20 [P3] fixed - A case whose payer rule or code table is missing gives an untyped 500
+### F-27 [P3] fixed - Inherited object keys are treated as case fields
 
-**File:** backend/api.py:76
-**Found:** 2026-12-06 by /audit (scope: current; lenses: quality, security, performance, tests; independent review)
-**Why it matters:** `get_case` passes `db.get_payer_rule(...)` and `db.get_code_table(conn)` straight to `responsibility`, and both return `None` when the row is absent. `responsibility` then indexes `payer_rule["responsibility_display_label"]` (backend/responsibility.py:16) and `codes["group_codes"]`, raising `TypeError`. The response is Starlette's plain-text "Internal Server Error", outside the spec's `{"detail": ...}` error contract. No secret leaks, and `load_seed` writes cases, payer rules and the code table in one transaction, so this needs a partly loaded or hand-edited database.
-**Suggested fix:** In `get_case`, when either lookup returns `None`, raise `HTTPException(500, "Database error.")` (or return the responsibility view with `missing` naming the absent rule/table), and add a unit test with `get_conn` overridden. No current requirement is lost.
-**Resolution:** Fixed 2026-12-07, test-first. `get_case` in `backend/api.py` now reads the payer rule and code table first and raises `HTTPException(500, "Database error.")` when either is missing, the same fixed JSON message as other database errors, before calling `responsibility`. Test: `test_case_with_missing_lookup_is_a_json_500` (parametrized over a missing payer rule and a missing code table; `get_conn` overridden, no database needed) failed first with a plain-text 500 and now passes. Full suite 235 passed, 15 skipped; with `CDH_TEST_DATABASE_URL` the Feature 7 test files give 35 passed. Awaiting `/audit` to close.
+**File:** frontend/app/runs/[runId]/page.tsx:31
+**Found:** 2026-12-07 by /audit (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** `findField` tests `id in section`, which is true for inherited keys such as `constructor` or `__proto__`. A stored review (read from an imported file) citing such a field id would show the Object constructor as a field: "Not documented in the record" with no label, instead of "Field not in this case record". No crash and no data exposure; it needs a hand-edited run file.
+**Suggested fix:** Use `Object.hasOwn(section, id)`. No current requirement is lost.
+**Resolution:** Fixed 2026-12-07, test-first. `findField` moved from the run page to `frontend/lib/review.ts` (so it can run outside React) and now uses `Object.hasOwn(section, id)`. A Node check of the real module failed first for `constructor`, `__proto__`, `toString` and `hasOwnProperty`, and passes after the fix; own fields and absent ids behave as before. Run 2 still shows `rec.conservative_care` and `L39240.CI.1.c` in the browser. Awaiting `/audit` to close.
+
+### F-28 [P3] fixed - The date-of-service policy filter for rebuilds has no direct test
+
+**File:** backend/api.py:82
+**Found:** 2026-12-07 by /audit (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** `_policy_for` decides which policy a rebuilt review may cite (the F-21 repair). Its undocumented, non-string and invalid-date branches return no policy, so a policy citation becomes "Review unavailable", but no test exercises it: the unit tests pass the policy in, and the database tests only reach the documented DEV-A/DEV-B dates.
+**Suggested fix:** Add unit tests that call `_policy_for` with a fake connection (or assert `get_run` on a case copy with an undocumented date) and expect `[]` without a query. No current requirement is lost.
+**Resolution:** Fixed 2026-12-07. New tests in `tests/test_api.py`: `test_policy_for_a_rebuild_needs_a_documented_valid_date` (no case, no claim field, undocumented, null, a number, an invalid date, an empty string: each returns `[]` with no `policy_in_effect` call) and `test_policy_for_a_rebuild_queries_the_documented_date`. They passed on first run because this was a coverage gap, not a bug; removing the `documented` check made one fail, then the code was restored. Awaiting `/audit` to close.
+
+### F-29 [P3] fixed - The scaffold README was left in the frontend
+
+**File:** frontend/README.md:1
+**Found:** 2026-12-07 by /audit (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** Step 2 says to strip the starter page and assets. `frontend/README.md` is the generic create-next-app README (Vercel deploy links, `npm run dev` from inside the folder), which contradicts the project's documented commands in `AGENTS.md`. The builder's delete was blocked by a tool hold.
+**Suggested fix:** Delete `frontend/README.md`; `AGENTS.md` already documents the frontend commands. No current requirement is lost.
+**Resolution:** Fixed 2026-12-07. Deleted `frontend/README.md` (the create-next-app README); `AGENTS.md` documents the frontend commands. Lint and build pass. Awaiting `/audit` to close.
+
