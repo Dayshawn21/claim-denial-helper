@@ -173,3 +173,54 @@ def test_effort_is_required_and_validated(log):
         call_model(system="s", messages=MESSAGES, client=FakeClient(response()), log_path=log)
     with pytest.raises(ValueError):
         run(FakeClient(response()), log, effort="extreme")
+
+
+class NestedClient(FakeClient):
+    """Makes a second call_model on `inner_log` while its own request is in flight,
+    the way a second CLI process would overlap with the first."""
+
+    def __init__(self, inner_log):
+        super().__init__(response())
+        self.inner_client = FakeClient(response())
+        self.inner_log = inner_log
+        self.inner = None
+
+    def _create(self, **kwargs):
+        self.inner = run(self.inner_client, self.inner_log)
+        return super()._create(**kwargs)
+
+
+def test_overlapping_call_on_the_same_log_is_refused(log):
+    # F-36: the cap check and the cost write used to be separate, so two callers
+    # could both be admitted against the same remaining budget.
+    client = NestedClient(log)
+    outer = run(client, log)
+    assert outer.outcome == "completed"
+    assert client.inner.outcome == "blocked_by_cap"
+    assert client.inner.reason.startswith("Another model call is using ")
+    assert client.inner_client.calls == []
+    assert [e["outcome"] for e in logged(log)] == ["blocked_by_cap", "completed"]
+
+
+def test_overlapping_call_on_another_log_proceeds(log, tmp_path):
+    client = NestedClient(tmp_path / "other.jsonl")
+    assert run(client, log).outcome == "completed"
+    assert client.inner.outcome == "completed"
+
+
+def test_lock_is_released_after_success_and_after_an_sdk_error(log):
+    assert run(FakeClient(response()), log).outcome == "completed"
+    err = anthropic.APIConnectionError(request=httpx2.Request("POST", "https://example.invalid"))
+    assert run(FakeClient(error=err), log).outcome == "error"
+    with pytest.raises(TypeError):
+        run(FakeClient(error=TypeError("unrelated")), log)
+    assert run(FakeClient(response()), log).outcome == "completed"
+
+
+def test_held_lock_blocks_without_contacting_the_api(log):
+    with call_log.exclusive(log) as held:
+        assert held
+        client = FakeClient(response())
+        result = run(client, log)
+    assert result.outcome == "blocked_by_cap" and client.calls == []
+    assert run(FakeClient(response()), log).outcome == "completed"

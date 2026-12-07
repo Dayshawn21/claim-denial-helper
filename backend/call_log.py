@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,6 +22,48 @@ def log_path(override: Path | None = None) -> Path:
     log whatever the working directory is."""
     p = override or Path(os.environ.get(LOG_ENV) or DEFAULT_LOG_PATH)
     return p if p.is_absolute() else PROJECT_ROOT / p
+
+
+@contextmanager
+def exclusive(path: Path | None = None) -> Iterator[bool]:
+    """Try, without waiting, to hold the lock for one log; yield whether it is held.
+
+    A model call holds it from the cap check until its cost is logged, so two
+    processes sharing a log cannot both spend the same remaining budget. The lock
+    is the OS's, on `<log>.lock`, so it is released if the process dies.
+    """
+    p = log_path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p.with_name(p.name + ".lock"), "a+b") as f:
+        try:
+            _lock(f)
+        except OSError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            _unlock(f)
+
+
+if os.name == "nt":
+    import msvcrt
+
+    def _lock(f) -> None:
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+
+    def _unlock(f) -> None:
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+else:
+    import fcntl
+
+    def _lock(f) -> None:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def _unlock(f) -> None:
+        fcntl.flock(f, fcntl.LOCK_UN)
 
 
 class UnreadableLog(ValueError):

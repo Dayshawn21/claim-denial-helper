@@ -47,14 +47,6 @@
 **Suggested fix:** In `_run`, `monkeypatch.setattr("scripts.repeat.load_env", lambda: None)` (or give `main` an `env_path` seam and point it at a missing file). No current requirement is lost.
 **Resolution:** Fixed on `fix/repeat-cap-wording-and-test-env`: an autouse fixture in `tests/test_repeat_script.py` replaces `scripts.repeat.load_env` with a no-op; `test_a_run_leaves_the_environment_unchanged` checks `os.environ` is unchanged after a run. `scripts/repeat.py` still loads `.env` for the CLI.
 
-### F-36 [P2] open - Overlapping CLI calls can spend the same remaining budget
-
-**File:** backend/llm.py:40
-**Found:** 2026-12-07 by /audit (scope: backend)
-**Why it matters:** With a synthetic empty log and a $0.33 cap, two preflight checks both admitted a 16,000-token call before either completion was logged. Their combined maximum output cost is $0.64. No paid call was made.
-**Suggested fix:** Serialize the cap check through completion logging across CLI processes sharing a log, or atomically reserve each admitted call. Test two overlapping fake calls.
-**Resolution:**
-
 ### F-37 [P3] open - The prompt says a null duration means undocumented inputs
 
 **File:** backend/prompts/decision.md:7

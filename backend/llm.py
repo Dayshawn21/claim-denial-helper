@@ -36,7 +36,19 @@ def call_model(
         raise ValueError(f"effort must be one of {EFFORTS}, got {effort!r}")
     now = now or datetime.now(timezone.utc)
     entry = _base_entry(now, effort)
+    with call_log.exclusive(log_path) as held:
+        if not held:
+            busy = (f"Another model call is using {call_log.log_path(log_path)} right now; "
+                    "try again when it finishes.")
+            return _finish(entry, "blocked_by_cap", None, busy, log_path)
+        return _call(entry, system, messages, effort, max_tokens, output_format, client,
+                     now, log_path)
 
+
+def _call(entry: dict, system: str, messages: list[dict], effort: str, max_tokens: int,
+          output_format: dict | None, client: Any, now: datetime,
+          log_path: Path | None) -> CallResult:
+    """Cap check, request and log write; the caller holds the log's lock."""
     blocked = call_log.check_cap(now, MODEL, max_tokens, log_path)
     if blocked:
         return _finish(entry, "blocked_by_cap", None, blocked, log_path)
