@@ -229,3 +229,13 @@ def test_stored_deadline_that_is_not_a_date_is_refused_at_export():
     saved["deadline"]["deadline"] = "next Tuesday"
     with pytest.raises(ValueError):
         export(_approved(saved, DEV_A), DEV_A)
+
+
+@pytest.mark.parametrize("field_ids", [[], "rec.conservative_care", {"rec.pain.onset_date": 1}])
+def test_decided_run_without_a_cited_field_list_is_blocked(field_ids):
+    # F-35: a saved run is imported as is; the parser's rule must hold on rebuild too.
+    review = build_review(decided("DEV-A", "appeal", field_ids, A_PROSE), DEV_A)
+    assert review["status"] == "blocked" and review["outcome"] == "blocked"
+    assert review["reason"] == "No draft generated: no field ids were cited"
+    assert review["facts"] == [] and review["check"] is None
+    assert review["field_ids"] == []  # the review screen only reads a list of strings

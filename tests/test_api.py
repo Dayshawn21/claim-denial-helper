@@ -320,3 +320,15 @@ def test_run_not_found_and_bad_ids(client):
     assert client.get("/runs/abc").status_code == 422
     assert client.get("/runs/0").status_code == 422
     assert client.get(f"/runs/{2**63}").status_code == 422
+
+
+def test_saved_appeal_citing_no_fields_rebuilds_blocked():
+    # F-35: before the fix this rebuilt to a draft backed only by the policy text.
+    doc = {**feature4_run(), "case_id": "DEV-A", "action": "appeal",
+           "criterion_id": "L39240.CI.1.c", "field_ids": [],
+           "prose": "The record documents failed conservative care for the required time."}
+    review, source = api.run_review(doc, load_case("DEV-A"), in_effect("DEV-A"), CODES)
+    assert source == "rebuilt"
+    assert review["outcome"] == "blocked" and review["status"] == "blocked"
+    assert review["reason"] == "No draft generated: no field ids were cited"
+    assert review["facts"] == []

@@ -47,14 +47,6 @@
 **Suggested fix:** In `_run`, `monkeypatch.setattr("scripts.repeat.load_env", lambda: None)` (or give `main` an `env_path` seam and point it at a missing file). No current requirement is lost.
 **Resolution:** Fixed on `fix/repeat-cap-wording-and-test-env`: an autouse fixture in `tests/test_repeat_script.py` replaces `scripts.repeat.load_env` with a no-op; `test_a_run_leaves_the_environment_unchanged` checks `os.environ` is unchanged after a run. `scripts/repeat.py` still loads `.env` for the CLI.
 
-### F-35 [P2] open - A legacy appeal can be rebuilt without cited record fields
-
-**File:** backend/api.py:81
-**Found:** 2026-12-07 by /audit (scope: backend)
-**Why it matters:** An otherwise valid saved DEV-A appeal with field_ids=[] rebuilt to draft. The live decision parser rejects an empty field list. The reviewer can receive an appeal supported only by the policy text.
-**Suggested fix:** Require a nonempty list of valid cited field IDs for decided runs before rebuilding. Preserve the no_decision path.
-**Resolution:**
-
 ### F-36 [P2] open - Overlapping CLI calls can spend the same remaining budget
 
 **File:** backend/llm.py:40

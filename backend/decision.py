@@ -76,6 +76,14 @@ def appeal_problem(action: str, criterion_id: str | None,
     return None
 
 
+def cited_fields_problem(field_ids) -> str | None:
+    """A decision must cite record fields as a non-empty list. Checked on the model's
+    output and again when a saved run is rebuilt, since run files are imported as is."""
+    if not isinstance(field_ids, list) or not field_ids:
+        return "no field ids were cited"
+    return None
+
+
 def parse_decision(text: str | None, ctx: dict) -> tuple[dict | None, str | None]:
     """Return (decision, None) or (None, what was invalid). Model output is untrusted."""
     try:
@@ -93,8 +101,9 @@ def parse_decision(text: str | None, ctx: dict) -> tuple[dict | None, str | None
     if problem:
         return None, problem
     fids = data["field_ids"]
-    if not isinstance(fids, list) or not fids:
-        return None, "no field ids were cited"
+    problem = cited_fields_problem(fids)
+    if problem:
+        return None, problem
     unknown = [f for f in fids if f not in ctx["allowed_field_ids"]]
     if unknown:
         return None, f"unknown field ids {unknown}"

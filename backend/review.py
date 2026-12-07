@@ -6,7 +6,7 @@ from datetime import date
 from typing import TypedDict
 
 from backend.deadline import redetermination_deadline
-from backend.decision import NO_DRAFT, Decision, appeal_problem
+from backend.decision import NO_DRAFT, Decision, appeal_problem, cited_fields_problem
 from backend.decision_context import case_fields, load_codes, load_policy, no_appeal_codes
 from backend.facts import Fact, render_facts
 from backend.prose_check import CheckResult, allowed_values, check
@@ -92,17 +92,24 @@ def _recheck(review: Review, case: dict, criterion: dict | None) -> CheckResult:
     return check(_texts(review), allowed)
 
 
+def _field_list(field_ids) -> list:
+    """A saved run's field ids can hold any JSON type; the review keeps only a list."""
+    return field_ids if isinstance(field_ids, list) else []
+
+
 def build_review(decision: Decision, case: dict, *, policy: list[dict] | None = None,
                  codes: dict | None = None) -> Review:
     review = Review(case_id=decision["case_id"], action=decision["action"],
-                    criterion_id=decision["criterion_id"], field_ids=decision["field_ids"] or [],
+                    criterion_id=decision["criterion_id"],
+                    field_ids=_field_list(decision["field_ids"]),
                     status="no_draft", outcome="no_draft", facts=[], prose=decision["prose"],
                     question=None, check=None, deadline=case_deadline(case),
                     reason=decision["reason"])
     if decision["outcome"] != "decided":
         return review
-    problem = appeal_problem(decision["action"], decision["criterion_id"],
-                             no_appeal_codes(case_fields(case)))
+    problem = (appeal_problem(decision["action"], decision["criterion_id"],
+                              no_appeal_codes(case_fields(case)))
+               or cited_fields_problem(decision["field_ids"]))
     if problem:
         review.update(status="blocked", outcome="blocked", reason=NO_DRAFT + problem)
         return review
