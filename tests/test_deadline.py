@@ -49,3 +49,10 @@ def test_5_no_dates_returns_missing_not_deadline():
     r = redetermination_deadline(notice_date=None, documented_receipt_date=None)
     assert "deadline" not in r
     assert r["missing"] == ["notice_date", "documented_receipt_date"]
+
+def test_6_observed_new_year_rolls_across_year_boundary():
+    # New Year's Day 2028 is a Saturday, so it's observed Fri 2027-12-31.
+    # Notice 2027-08-28 -> receipt 2027-09-02 -> day 120 = Fri 2027-12-31 -> Mon 2028-01-03.
+    r = redetermination_deadline(notice_date=date(2027, 8, 28))
+    assert r["deadline"] == date(2028, 1, 3)
+    assert any("New Year's Day (observed)" in s for s in r["steps"])
