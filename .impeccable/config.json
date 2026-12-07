@@ -1,0 +1,71 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "kicker-above-heading",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/assigned.html"
+        ],
+        "createdAt": "2026-12-07T22:21:52.505Z",
+        "reason": "agent decided: decision-round sketch, not shipped; the built app has no kicker"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/challenger-wayfinding.html"
+        ],
+        "createdAt": "2026-12-07T22:21:52.745Z",
+        "reason": "agent decided: unchosen decision-round sketch, not shipped"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          ".impeccable/mocks/decision/canon.html"
+        ],
+        "createdAt": "2026-12-07T22:21:53.034Z",
+        "reason": "agent decided: canon card deliberately shows the category default"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/assigned.html"
+        ],
+        "createdAt": "2026-12-07T22:31:08.884Z",
+        "reason": "agent decided: decision-round sketch predating DESIGN.md, not shipped"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/model-pick.html"
+        ],
+        "createdAt": "2026-12-07T22:31:09.255Z",
+        "reason": "agent decided: decision-round sketch predating DESIGN.md, not shipped"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/challenger-wayfinding.html"
+        ],
+        "createdAt": "2026-12-07T22:31:09.562Z",
+        "reason": "agent decided: decision-round sketch predating DESIGN.md, not shipped"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/canon.html"
+        ],
+        "createdAt": "2026-12-07T22:31:09.957Z",
+        "reason": "agent decided: decision-round sketch predating DESIGN.md, not shipped"
+      }
+    ]
+  }
+}

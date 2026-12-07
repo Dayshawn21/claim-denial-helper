@@ -1,11 +1,37 @@
+/* Carbon Copy on a standard review-app shell.
+   Form green prints the shell and captions; anything code copied from the record
+   is set in carbon blue-violet; copy-stock colours mark the three actions:
+   white = correct, canary = gather, pink = appeal. */
+
 :root {
-  --text: #1a1a1a;
-  --muted: #555;
-  --line: #d4d4d4;
-  --panel: #f6f6f6;
-  --link: #0b57a4;
-  --good: #1d6b2f;
-  --bad: #a1261b;
+  --green: #17463f;
+  --green-2: #1f5a51;
+  --green-ink: #17463f;
+  --rail-text: #d5e4df;
+  --ground: #f2f4f3;
+  --paper: #ffffff;
+  --ink: #1c1d21;
+  --muted: #565b63;
+  --line: #d5dad7;
+  --line-strong: #b9c1bd;
+  --carbon: #34379a;
+  --carbon-soft: #e9e9f7;
+  --canary: #f2d766;
+  --canary-ink: #4a3b00;
+  --pink: #efb0c1;
+  --pink-ink: #5b1a2c;
+  --white-copy: #ffffff;
+  --none: #e3e6e4;
+  --good: #1d6a44;
+  --good-bg: #e4f1ea;
+  --bad: #a3261b;
+  --bad-bg: #fbeae8;
+  --radius: 4px;
+  --shadow: 0 1px 2px rgb(23 70 63 / 0.06), 0 4px 12px rgb(23 70 63 / 0.05);
+
+  --font-body: var(--font-sans), system-ui, "Segoe UI", sans-serif;
+  --font-caps: var(--font-label), "Arial Narrow", sans-serif;
+  --font-mono: var(--font-carbon), ui-monospace, Consolas, monospace;
   color-scheme: light;
 }
 
@@ -13,161 +39,858 @@
   box-sizing: border-box;
 }
 
+html {
+  scrollbar-color: var(--line-strong) var(--ground);
+}
+
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 16px;
-  line-height: 1.5;
-  color: var(--text);
-  background: #fff;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--ground);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--canary);
+  color: var(--ink);
 }
 
 a {
-  color: var(--link);
+  color: var(--carbon);
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
 }
 
-header.site {
+:focus-visible {
+  outline: 2px solid var(--carbon);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ol,
+ul,
+dl {
+  margin: 0;
+}
+
+/* ---------- Shell ---------- */
+
+.shell {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.rail {
+  position: sticky;
+  top: 0;
+  height: 100vh;
   display: flex;
-  gap: 1rem;
-  align-items: baseline;
-  padding: 0.75rem 1.5rem;
-  border-bottom: 1px solid var(--line);
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1.5rem 1rem;
+  background: var(--green);
+  color: var(--rail-text);
 }
 
-header.site a {
-  font-weight: 600;
+.rail :focus-visible {
+  outline-color: var(--canary);
+}
+
+.brand {
+  padding: 0 0.625rem;
+  font-family: var(--font-caps);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #fff;
   text-decoration: none;
 }
 
+.brand-sub {
+  padding: 0 0.625rem;
+  margin-bottom: 1.75rem;
+  font-size: 0.8rem;
+  color: #a9c4bc;
+}
+
+.nav-item {
+  display: block;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-decoration: none;
+  background: var(--green-2);
+}
+
+.nav-item:hover {
+  background: #286a60;
+}
+
+.badge {
+  margin-top: auto;
+  align-self: flex-start;
+  margin-left: 0.625rem;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid #5d8a80;
+  border-radius: var(--radius);
+  font-family: var(--font-caps);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rail-text);
+}
+
 main {
-  max-width: 52rem;
-  margin: 0 auto;
-  padding: 1.5rem;
+  width: 100%;
+  min-width: 0;
+  padding: 2rem clamp(1.5rem, 3vw, 3.5rem) 4rem;
 }
 
-h1 {
-  font-size: 1.5rem;
-  margin: 0 0 1rem;
+/* ---------- Type helpers ---------- */
+
+.label {
+  font-family: var(--font-caps);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--green-ink);
 }
 
-h2 {
-  font-size: 1.2rem;
-  margin: 0 0 0.5rem;
+.section-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--green);
+  margin-bottom: 1rem;
 }
 
-section {
-  border-top: 1px solid var(--line);
-  padding: 1rem 0;
+.carbon,
+code {
+  font-family: var(--font-mono);
+  color: var(--carbon);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.97em;
+}
+
+code {
+  padding: 0 0.25em;
+  background: var(--carbon-soft);
+  border-radius: 2px;
 }
 
 .muted {
   color: var(--muted);
 }
 
-.notice {
-  padding: 0.75rem 1rem;
-  background: var(--panel);
+.small {
+  font-size: 0.85rem;
+}
+
+.num {
+  text-align: right;
+}
+
+/* ---------- Page head ---------- */
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.5rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.75rem;
+  border-bottom: 2px solid var(--green);
+}
+
+.page-head h1 {
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.run-head h1 {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.case-id {
+  font-size: 1.05em;
+  font-weight: 700;
+}
+
+.case-title {
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.meta-strip div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.meta-strip dt {
+  font-family: var(--font-caps);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--green-ink);
+}
+
+.meta-strip dd {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* ---------- Generic blocks ---------- */
+
+.card,
+.table-card {
+  background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.notice {
+  padding: 0.7rem 0.9rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 0.92rem;
 }
 
 .notice.error {
-  border-color: var(--bad);
+  background: var(--bad-bg);
+  border-color: #e7b9b3;
   color: var(--bad);
-}
-
-.pass {
-  color: var(--good);
-  font-weight: 600;
-}
-
-.fail {
-  color: var(--bad);
-  font-weight: 600;
-}
-
-code,
-.mono {
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 0.92em;
-}
-
-table.runs {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-table.runs th,
-table.runs td {
-  text-align: left;
-  padding: 0.4rem 0.5rem;
-  border-bottom: 1px solid var(--line);
 }
 
 dl.meta {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.25rem 1rem;
-  margin: 0;
+  gap: 0.35rem 1.25rem;
 }
 
 dl.meta dt {
   color: var(--muted);
+  font-size: 0.88rem;
 }
 
 dl.meta dd {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.big {
-  font-size: 1.25rem;
+/* ---------- Action chips ---------- */
+
+.chip {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: var(--font-caps);
+  font-size: 0.82rem;
   font-weight: 600;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 
-ul.cited {
-  list-style: none;
+.copy-correct {
+  background: var(--white-copy);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.copy-gather {
+  background: var(--canary);
+  border-color: #d9bd45;
+  color: var(--canary-ink);
+}
+
+.copy-appeal {
+  background: var(--pink);
+  border-color: #d891a4;
+  color: var(--pink-ink);
+}
+
+.chip-none {
+  border: 1px dashed var(--line-strong);
+  color: var(--muted);
+}
+
+/* ---------- Runs table ---------- */
+
+.table-card {
+  overflow-x: auto;
+}
+
+table.runs {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+table.runs th {
+  position: sticky;
+  top: 0;
+  padding: 0.65rem 1rem;
+  text-align: left;
+  background: #f7f8f7;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-caps);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--green-ink);
+  white-space: nowrap;
+}
+
+table.runs th.num {
+  text-align: right;
+}
+
+table.runs td {
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid #e7eae8;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+table.runs tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.runs tbody tr {
+  position: relative;
+  transition: background-color 120ms ease-out;
+}
+
+table.runs tbody tr:hover {
+  background: #f6f8f7;
+}
+
+.row-link {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--carbon);
+  text-decoration: none;
+}
+
+/* the whole row opens the run */
+.row-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.row-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Review: lead ---------- */
+
+/* Main column: verdict then evidence. Side column: deadline then remittance. */
+.review-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(21rem, 26vw, 30rem);
+  grid-template-areas:
+    "rec deadline"
+    "evidence deadline"
+    "evidence resp"
+    "evidence .";
+  grid-template-rows: auto auto auto 1fr;
+  gap: 0 clamp(2.5rem, 3vw, 4rem);
+  align-items: start;
+}
+
+.area-rec {
+  grid-area: rec;
+  margin-bottom: 2.5rem;
+}
+
+.area-deadline {
+  grid-area: deadline;
+  margin-bottom: 1.5rem;
+}
+
+.area-evidence {
+  grid-area: evidence;
+}
+
+.area-resp {
+  grid-area: resp;
+}
+
+/* The three-part form: chosen copy shows behind the top sheet. */
+.copy-set {
+  --copy: var(--none);
+  --copy-edge: var(--line-strong);
+  position: relative;
+  padding: 0 12px 12px 0;
+}
+
+.copy-set::before,
+.copy-set::after {
+  content: "";
+  position: absolute;
+  border: 1px solid var(--copy-edge);
+  border-radius: var(--radius);
+}
+
+.copy-set::after {
+  inset: 12px 0 0 12px;
+  background: color-mix(in srgb, var(--copy) 55%, var(--ground));
+}
+
+.copy-set::before {
+  inset: 6px 6px 6px 6px;
+  background: var(--copy);
+  z-index: 1;
+}
+
+/* Correct prints on white copies with strong ink edges. */
+.copy-set.on-correct {
+  --copy: var(--white-copy);
+  --copy-edge: var(--ink);
+}
+
+.copy-set.on-correct::after {
+  background: var(--white-copy);
+}
+
+/* No decision: an empty form, dashed and unfilled. */
+.copy-set.on-none::before,
+.copy-set.on-none::after {
+  background: transparent;
+  border-style: dashed;
+}
+
+.copy-set.on-gather {
+  --copy: var(--canary);
+  --copy-edge: #d9bd45;
+}
+
+.copy-set.on-appeal {
+  --copy: var(--pink);
+  --copy-edge: #d891a4;
+}
+
+.sheet {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem 1.75rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.verdict {
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.copies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
   padding: 0;
-  margin: 0;
+  list-style: none;
+  counter-reset: copy;
 }
 
-ul.cited > li {
+.copies li {
+  counter-increment: copy;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--font-caps);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.copies li::before {
+  content: counter(copy) " ";
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+.copies li.on {
+  color: inherit;
+}
+
+.copies li.copy-correct.on {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.copies li.copy-gather.on {
+  color: var(--canary-ink);
+}
+
+.copies li.copy-appeal.on {
+  color: var(--pink-ink);
+}
+
+.deadline-date {
+  font-size: 2.1rem;
+  font-weight: 700;
+  line-height: 1.1;
+  margin-bottom: 0.9rem;
+}
+
+.deadline-missing {
+  font-weight: 600;
   margin-bottom: 0.5rem;
 }
 
+/* Deadline steps are written by code, so they print in carbon. */
+.steps {
+  padding: 0.75rem 0 0 1.4rem;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--carbon);
+}
+
+.steps li + li {
+  margin-top: 0.3rem;
+}
+
+.steps li::marker {
+  font-family: var(--font-mono);
+  color: var(--carbon);
+}
+
+/* ---------- Review: evidence and side ---------- */
+
+.evidence h3 {
+  margin: 1.75rem 0 0.6rem;
+}
+
+.evidence h3:first-of-type {
+  margin-top: 0;
+}
+
+.side {
+  padding: 1.25rem 1.4rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.side .section-title {
+  font-size: 0.95rem;
+}
+
+.side dl.meta {
+  margin-bottom: 0.9rem;
+}
+
+ul.cited {
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+ul.cited > li {
+  border-bottom: 1px solid var(--line);
+}
+
 button.cite {
+  display: grid;
+  grid-template-columns: 0.6rem minmax(12rem, max-content) minmax(0, 1fr) 1rem;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 0.7rem 0.75rem;
+  border: 0;
+  background: transparent;
   font: inherit;
-  font-family: ui-monospace, Consolas, monospace;
-  padding: 0.25rem 0.6rem;
-  border: 1px solid var(--link);
-  border-radius: 4px;
-  background: #fff;
-  color: var(--link);
+  text-align: left;
+  color: var(--ink);
   cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+button.cite:hover {
+  background: var(--paper);
 }
 
 button.cite[aria-expanded="true"] {
-  background: var(--link);
-  color: #fff;
+  background: var(--paper);
 }
 
-button.cite:focus-visible {
-  outline: 3px solid #f0b400;
-  outline-offset: 2px;
+.dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--carbon);
 }
 
+.dot-missing {
+  background: transparent;
+  border: 1.5px solid var(--bad);
+}
+
+.cite-id {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--carbon);
+  overflow-wrap: anywhere;
+}
+
+.cite-caption {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.chevron {
+  color: var(--muted);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button.cite[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+/* The detail slides out like the next sheet of the form. */
 .detail {
-  margin-top: 0.5rem;
-  padding: 0.75rem 1rem;
-  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0 0.75rem 0.9rem 2.25rem;
+  padding: 1rem 1.15rem;
+  background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  animation: sheet-in 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.detail[hidden] {
+  display: none;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(-6px);
+    clip-path: inset(0 0 60% 0);
+  }
+  to {
+    transform: none;
+    clip-path: inset(0);
+  }
+}
+
+.detail-title {
+  font-weight: 700;
+  font-size: 1.05rem;
 }
 
 .verbatim {
   white-space: pre-wrap;
+  max-width: 72ch;
+  padding: 0.75rem 0.9rem;
+  background: var(--carbon-soft);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  color: var(--carbon);
 }
 
 .value ul {
-  margin: 0.25rem 0;
-  padding-left: 1.25rem;
+  margin: 0.15rem 0;
+  padding-left: 1.1rem;
+}
+
+.value dl.meta {
+  gap: 0.15rem 1rem;
+}
+
+.value dl.meta dt {
+  font-family: var(--font-body);
+}
+
+/* Facts are carbon impressions of stored values, on ruled lines; the model's
+   prose below stays in plain ink sans, so the two never look alike. */
+ul.facts {
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+/* Rules run the full column; the text keeps a readable measure. */
+ul.facts li {
+  padding: 0.5rem max(0.25rem, calc(100% - 80ch)) 0.5rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--carbon);
+}
+
+ul.facts li.missing {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.cite-missing .cite-id {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.cite-missing .cite-caption {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.prose {
+  max-width: 72ch;
+}
+
+.status {
+  display: inline-block;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius);
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.status.pass {
+  background: var(--good-bg);
+  color: var(--good);
+}
+
+.status.fail {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+ul.mismatches {
+  margin-top: 0.5rem;
+  padding-left: 1.1rem;
+  font-size: 0.9rem;
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 1100px) {
+  .review-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "rec" "deadline" "evidence" "resp";
+    grid-template-rows: none;
+  }
+
+  .area-deadline {
+    margin-top: 0;
+    margin-bottom: 2.5rem;
+  }
+
+  .area-resp {
+    margin-top: 2.5rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rail {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .badge {
+    margin: 0 0 0 auto;
+  }
+
+  main {
+    padding: 1.25rem 1rem 3rem;
+  }
+
+  button.cite {
+    grid-template-columns: 0.6rem minmax(0, 1fr) 1rem;
+  }
+
+  .cite-caption {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .chevron {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .detail {
+    margin-left: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

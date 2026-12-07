@@ -12,13 +12,10 @@ import {
   type RunDetail,
 } from "@/lib/api";
 import { findField, renderableReview, shownList, shownText } from "@/lib/review";
+import { ACTIONS, ACTION_LABEL, isAction } from "../../action";
+import { titleCase } from "../../format";
+import { Stamp } from "../../stamp";
 import CitedEvidence, { type CriterionView, type FieldView } from "./evidence";
-
-const ACTION_LABEL: Record<string, string> = {
-  correct: "Correct the claim",
-  gather: "Gather documentation",
-  appeal: "Appeal",
-};
 
 const SOURCE_LABEL = {
   stored: "Saved review",
@@ -42,51 +39,61 @@ export default async function RunReviewPage({ params }: PageProps<"/runs/[runId]
   return (
     <>
       <Header run={run} title={record?.title} reviewShown={review !== null} />
-      <section aria-labelledby="rec">
-        <h2 id="rec">Recommendation</h2>
-        {review ? <Recommendation review={review} /> : <Unavailable run={run} />}
-      </section>
-      {review && (
-        <section aria-labelledby="deadline">
-          <h2 id="deadline">Redetermination deadline</h2>
-          <DeadlineView deadline={review.deadline} />
+      <div className="review-grid">
+        <section aria-labelledby="rec" className="area-rec">
+          {review ? <Recommendation review={review} /> : <Unavailable run={run} />}
         </section>
-      )}
-      <Responsibility result={caseResult} />
-      {review && review.outcome !== "no_draft" && (
-        <section aria-labelledby="evidence">
-          <h2 id="evidence">Evidence</h2>
-          <h3>Cited criterion and record fields</h3>
-          <CitedEvidence
-            criterion={
-              review.criterion_id
-                ? { id: review.criterion_id, view: await criterionView(run, review.criterion_id, caseResult) }
-                : null
-            }
-            fields={review.field_ids.map((id) => ({ id, view: fieldView(caseResult, id) }))}
-          />
-          <h3>Facts (written by code from stored values)</h3>
-          {review.facts.length ? (
-            <ul>
-              {review.facts.map((f, i) => (
-                <li key={`${f.ref}-${i}`}>{f.text}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">No facts rendered.</p>
-          )}
-          <h3>Model prose</h3>
-          <p>{review.prose ?? "No prose."}</p>
-          {review.question && (
-            <>
-              <h3>Documentation question</h3>
-              <p>{review.question}</p>
-            </>
-          )}
-          <h3>Prose check</h3>
-          <CheckView check={review.check} />
-        </section>
-      )}
+        {review && (
+          <section aria-labelledby="deadline" className="side deadline area-deadline">
+            <h2 id="deadline" className="section-title">
+              Redetermination deadline
+            </h2>
+            <DeadlineView deadline={review.deadline} />
+          </section>
+        )}
+        {review && review.outcome !== "no_draft" && (
+          <section aria-labelledby="evidence" className="evidence area-evidence">
+            <h2 id="evidence" className="section-title">
+              Evidence
+            </h2>
+            <h3 className="label">Cited criterion and record fields</h3>
+            <CitedEvidence
+              criterion={
+                review.criterion_id
+                  ? { id: review.criterion_id, view: await criterionView(run, review.criterion_id, caseResult) }
+                  : null
+              }
+              fields={review.field_ids.map((id) => ({ id, view: fieldView(caseResult, id) }))}
+            />
+            <h3 className="label">Facts (written by code from stored values)</h3>
+            {review.facts.length ? (
+              <ul className="facts">
+                {review.facts.map((f, i) => (
+                  <li
+                    key={`${f.ref}-${i}`}
+                    className={isUndocumented(caseResult, f.ref) ? "missing" : undefined}
+                  >
+                    {f.text}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">No facts rendered.</p>
+            )}
+            <h3 className="label">Model prose</h3>
+            <p className="prose">{review.prose ?? "No prose."}</p>
+            {review.question && (
+              <>
+                <h3 className="label">Documentation question</h3>
+                <p className="prose">{review.question}</p>
+              </>
+            )}
+            <h3 className="label">Prose check</h3>
+            <CheckView check={review.check} />
+          </section>
+        )}
+        <Responsibility result={caseResult} />
+      </div>
     </>
   );
 }
@@ -101,74 +108,122 @@ function Header({
   reviewShown: boolean;
 }) {
   return (
-    <>
+    <div className="page-head run-head">
       <h1>
-        {run.case_id}
-        {title ? `: ${title}` : ""}
+        <span className="carbon case-id">{run.case_id}</span>
+        {title ? <span className="case-title">{title}</span> : null}
       </h1>
-      <dl className="meta">
-        <dt>Saved (UTC)</dt>
-        <dd>{run.ts}</dd>
-        <dt>Model</dt>
-        <dd>{run.response_model ?? "not recorded"}</dd>
-        <dt>Effort</dt>
-        <dd>{run.effort}</dd>
-        <dt>Cost</dt>
-        <dd>{run.cost_usd === null ? "not recorded" : `$${run.cost_usd}`}</dd>
-        <dt>Review source</dt>
-        <dd>
-          {run.review_source && reviewShown
-            ? SOURCE_LABEL[run.review_source]
-            : run.review_source === "stored"
-              ? "Saved review is incomplete"
-              : "none"}
-        </dd>
+      <dl className="meta-strip">
+        <div>
+          <dt>Saved</dt>
+          <dd>
+            <Stamp ts={run.ts} />
+          </dd>
+        </div>
+        <div>
+          <dt>Model</dt>
+          <dd>
+            {run.response_model ? (
+              <span className="carbon">{run.response_model}</span>
+            ) : (
+              <span className="muted">Not Recorded</span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Effort</dt>
+          <dd>{titleCase(run.effort)}</dd>
+        </div>
+        <div>
+          <dt>Cost</dt>
+          <dd>
+            {run.cost_usd === null ? (
+              <span className="muted">Not Recorded</span>
+            ) : (
+              <span className="carbon">${run.cost_usd}</span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Review source</dt>
+          <dd>
+            {titleCase(
+              run.review_source && reviewShown
+                ? SOURCE_LABEL[run.review_source]
+                : run.review_source === "stored"
+                  ? "Saved review is incomplete"
+                  : "none",
+            )}
+          </dd>
+        </div>
       </dl>
-    </>
+    </div>
   );
 }
 
+// The signature: the verdict is the top sheet of a three-part form, and the
+// chosen action's copy colour shows behind it.
 function Recommendation({ review }: { review: Review }) {
+  const chosen = isAction(review.action) ? review.action : null;
   return (
-    <>
-      <p className="big">
-        {review.action ? (ACTION_LABEL[review.action] ?? review.action) : "No decision"}
-      </p>
-      <dl className="meta">
-        <dt>Outcome</dt>
-        <dd>{review.outcome}</dd>
-        <dt>Status</dt>
-        <dd>{review.status}</dd>
-      </dl>
-      {review.reason && <p className="notice">{review.reason}</p>}
-      {review.status === "blocked" &&
-        (review.check === null ? (
-          <p>Prose check was not run.</p>
-        ) : (
-          review.check.mismatches.length > 0 && <CheckView check={review.check} />
-        ))}
-    </>
+    <div className={`copy-set on-${chosen ?? "none"}`}>
+      <div className="sheet">
+        <h2 id="rec" className="verdict">
+          <span className="sr-only">Recommendation: </span>
+          {review.action ? (ACTION_LABEL[review.action] ?? review.action) : "No decision"}
+        </h2>
+        <ol className="copies" aria-label="Possible actions">
+          {ACTIONS.map((a) => (
+            <li
+              key={a}
+              className={a === chosen ? `on copy-${a}` : undefined}
+              aria-current={a === chosen ? "true" : undefined}
+            >
+              {ACTION_LABEL[a]}
+            </li>
+          ))}
+        </ol>
+        <dl className="meta">
+          <dt>Outcome</dt>
+          <dd className="carbon">{review.outcome}</dd>
+          <dt>Status</dt>
+          <dd className="carbon">{review.status}</dd>
+        </dl>
+        {review.reason && <p className="notice">{review.reason}</p>}
+        {review.status === "blocked" &&
+          (review.check === null ? (
+            <p>Prose check was not run.</p>
+          ) : (
+            review.check.mismatches.length > 0 && <CheckView check={review.check} />
+          ))}
+      </div>
+    </div>
   );
 }
 
 function Unavailable({ run }: { run: RunDetail }) {
   const d = run.doc;
   return (
-    <>
-      <p className="notice error">Review unavailable for this run.</p>
-      <dl className="meta">
-        <dt>Decision outcome</dt>
-        <dd>{shownText(d.outcome ?? run.decision_outcome)}</dd>
-        <dt>Action</dt>
-        <dd>{shownText(d.action)}</dd>
-        <dt>Criterion</dt>
-        <dd className="mono">{shownText(d.criterion_id)}</dd>
-        <dt>Field ids</dt>
-        <dd className="mono">{shownList(d.field_ids)}</dd>
-        <dt>Reason</dt>
-        <dd>{shownText(d.reason)}</dd>
-      </dl>
-    </>
+    <div className="copy-set on-none">
+      <div className="sheet">
+        <h2 id="rec" className="sr-only">
+          Recommendation
+        </h2>
+        <p className="notice error">Review unavailable for this run.</p>
+        <dl className="meta">
+          <dt>Decision outcome</dt>
+          <dd>{shownText(d.outcome ?? run.decision_outcome)}</dd>
+          <dt>Action</dt>
+          <dd>{shownText(d.action)}</dd>
+          <dt>Criterion</dt>
+          <dd className="carbon">{shownText(d.criterion_id)}</dd>
+          <dt>Field ids</dt>
+          <dd className="carbon">{shownList(d.field_ids)}</dd>
+          <dt>Reason</dt>
+          <dd>{shownText(d.reason)}</dd>
+        </dl>
+      </div>
+    </div>
   );
 }
 
@@ -176,10 +231,10 @@ function DeadlineView({ deadline }: { deadline: Deadline }) {
   if ("missing" in deadline) {
     return (
       <>
-        <p>Deadline not computable. Missing:</p>
-        <ul>
+        <p className="deadline-missing">Deadline not computable. Missing:</p>
+        <ul className="steps">
           {deadline.missing.map((m) => (
-            <li key={m} className="mono">
+            <li key={m} className="carbon">
               {m}
             </li>
           ))}
@@ -189,8 +244,8 @@ function DeadlineView({ deadline }: { deadline: Deadline }) {
   }
   return (
     <>
-      <p className="big">{deadline.deadline}</p>
-      <ol>
+      <p className="deadline-date carbon">{deadline.deadline}</p>
+      <ol className="steps">
         {deadline.steps.map((s, i) => (
           <li key={i}>{s}</li>
         ))}
@@ -202,8 +257,10 @@ function DeadlineView({ deadline }: { deadline: Deadline }) {
 function Responsibility({ result }: { result: Result<CaseResponse> }) {
   if (result.kind !== "ok") {
     return (
-      <section aria-labelledby="resp">
-        <h2 id="resp">Responsibility reported on the remittance</h2>
+      <section aria-labelledby="resp" className="side area-resp">
+        <h2 id="resp" className="section-title">
+          Responsibility reported on the remittance
+        </h2>
         <p className="notice error">
           {result.kind === "not_found"
             ? "The case record for this run was not found."
@@ -214,32 +271,37 @@ function Responsibility({ result }: { result: Result<CaseResponse> }) {
   }
   const r: ResponsibilityView = result.data.responsibility;
   return (
-    <section aria-labelledby="resp">
-      <h2 id="resp">{r.display_label}</h2>
+    <section aria-labelledby="resp" className="side area-resp">
+      <h2 id="resp" className="section-title">
+        {r.display_label}
+      </h2>
       {r.missing ? (
         <p>{r.missing}</p>
       ) : (
         <dl className="meta">
           <dt>Group code</dt>
-          <dd className="mono">{r.group_code}</dd>
+          <dd className="carbon">{r.group_code}</dd>
           <dt>Group label</dt>
           <dd>{r.group_label}</dd>
           <dt>Responsibility</dt>
           <dd>{r.responsibility}</dd>
         </dl>
       )}
-      <p className="muted">{r.note}</p>
+      <p className="muted small">{r.note}</p>
     </section>
   );
 }
 
 function CheckView({ check }: { check: Check | null }) {
   if (check === null) return <p>Prose check was not run.</p>;
-  if (check.passed) return <p className="pass">Passed. No uncited numbers, dates, durations, or codes detected.</p>;
+  if (check.passed)
+    return <p className="status pass">Passed. No uncited numbers, dates, durations, or codes detected.</p>;
   return (
     <>
-      <p className="fail">Failed. These numbers, dates, durations, or codes are not among the cited facts:</p>
-      <ul>
+      <p className="status fail">
+        Failed. These numbers, dates, durations, or codes are not among the cited facts:
+      </p>
+      <ul className="mismatches">
         {check.mismatches.map((m, i) => (
           <li key={i}>
             {m.where}: {m.kind} &ldquo;{m.text}&rdquo;
@@ -248,6 +310,12 @@ function CheckView({ check }: { check: Check | null }) {
       </ul>
     </>
   );
+}
+
+// A fact whose ref is a case field the record does not document.
+function isUndocumented(caseResult: Result<CaseResponse>, id: string): boolean {
+  const view = fieldView(caseResult, id);
+  return view.kind === "found" && !view.field.documented;
 }
 
 function fieldView(caseResult: Result<CaseResponse>, id: string): FieldView {

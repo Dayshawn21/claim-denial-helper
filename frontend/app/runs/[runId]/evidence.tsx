@@ -29,12 +29,12 @@ export default function CitedEvidence({ criterion, fields }: Props) {
   return (
     <ul className="cited">
       {criterion && (
-        <Toggle label={criterion.id}>
+        <Toggle label={criterion.id} {...criterionCaption(criterion.view)}>
           <CriterionDetail view={criterion.view} />
         </Toggle>
       )}
       {fields.map((f) => (
-        <Toggle key={f.id} label={f.id}>
+        <Toggle key={f.id} label={f.id} {...fieldCaption(f.view)}>
           <FieldDetail id={f.id} view={f.view} />
         </Toggle>
       ))}
@@ -42,11 +42,41 @@ export default function CitedEvidence({ criterion, fields }: Props) {
   );
 }
 
-function Toggle({ label, children }: { label: string; children: ReactNode }) {
+// Caption and dot for the closed row. A filled dot means the cited item was found
+// and documented; a hollow one means it is missing, so gaps read at a glance.
+type Caption = { caption: string; present: boolean };
+
+function fieldCaption(view: FieldView): Caption {
+  if (view.kind === "found") {
+    return {
+      caption: view.field.documented ? view.field.label : `${view.field.label}: not documented`,
+      present: view.field.documented,
+    };
+  }
+  if (view.kind === "not_in_case") return { caption: "Not in this case record", present: false };
+  return { caption: "Case record could not be loaded", present: false };
+}
+
+function criterionCaption(view: CriterionView): Caption {
+  switch (view.kind) {
+    case "found":
+      return { caption: view.chunk.summary ?? view.chunk.title ?? view.chunk.document_id, present: true };
+    case "code_rule":
+      return { caption: `${view.rule.code_type} ${view.rule.code}`, present: true };
+    case "not_in_policy":
+      return { caption: "Not in the policy in effect", present: false };
+    case "no_date_of_service":
+      return { caption: "No date of service to select policy", present: false };
+    case "policy_unavailable":
+      return { caption: "Policy text could not be loaded", present: false };
+  }
+}
+
+function Toggle({ label, caption, present, children }: Caption & { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const regionId = useId();
   return (
-    <li>
+    <li className={present ? undefined : "cite-missing"}>
       <button
         type="button"
         className="cite"
@@ -54,7 +84,12 @@ function Toggle({ label, children }: { label: string; children: ReactNode }) {
         aria-controls={regionId}
         onClick={() => setOpen(!open)}
       >
-        {label}
+        <span className={present ? "dot" : "dot dot-missing"} aria-hidden="true" />
+        <span className="cite-id">{label}</span>
+        <span className="cite-caption">{caption}</span>
+        <svg className="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
       <div id={regionId} className="detail" hidden={!open}>
         {open && children}
@@ -75,13 +110,13 @@ function FieldDetail({ id, view }: { id: string; view: FieldView }) {
       <dt>Label</dt>
       <dd>{field.label}</dd>
       <dt>Field id</dt>
-      <dd className="mono">{id}</dd>
+      <dd className="carbon">{id}</dd>
       <dt>Status</dt>
       <dd>{field.documented ? "Documented" : "Not documented in the record"}</dd>
       {field.documented && (
         <>
           <dt>Value</dt>
-          <dd className="value">
+          <dd className="value carbon">
             <Value value={field.value} />
           </dd>
         </>
@@ -140,7 +175,7 @@ function CriterionDetail({ view }: { view: CriterionView }) {
     case "code_rule":
       return (
         <>
-          <p className="big">
+          <p className="detail-title carbon">
             {view.rule.code_type} {view.rule.code}
           </p>
           <p>{view.rule.paraphrase ?? "No paraphrase stored."}</p>
@@ -160,7 +195,7 @@ function CriterionDetail({ view }: { view: CriterionView }) {
       const url = c.url && /^https?:\/\//.test(c.url) ? c.url : null;
       return (
         <>
-          <p className="big">{c.title ?? c.document_id}</p>
+          <p className="detail-title">{c.title ?? c.document_id}</p>
           <dl className="meta">
             <Row label="Document">{c.document_id}</Row>
             <Row label="Version">{c.version || "not recorded"}</Row>
@@ -171,7 +206,7 @@ function CriterionDetail({ view }: { view: CriterionView }) {
             <Row label="Section">{c.section ?? "not recorded"}</Row>
             <Row label="Summary">{c.summary ?? "not recorded"}</Row>
           </dl>
-          <h3>Verbatim text</h3>
+          <h4 className="label">Verbatim text</h4>
           <p className="verbatim">{c.text ?? "No text stored."}</p>
           {url && (
             <p>
