@@ -81,11 +81,31 @@ def _care_durations(fields: dict) -> dict:
         return {"value": None, "missing": ["rec.conservative_care"]}
     entries = []
     for e in care["value"]:
-        days = None
-        if e.get("start_date") and e.get("end_date"):
-            days = (date.fromisoformat(e["end_date"]) - date.fromisoformat(e["start_date"])).days
+        missing = [k for k in ("start_date", "end_date") if not e.get(k)]
+        if missing:
+            entries.append({"modality": e.get("modality"), "duration_days": None, "missing": missing})
+            continue
+        days = (date.fromisoformat(e["end_date"]) - date.fromisoformat(e["start_date"])).days
         entries.append({"modality": e.get("modality"), "duration_days": days})
     return {"value": entries, "computed_from": ["rec.conservative_care"]}
+
+
+def icd10_coverage(fields: dict, policy: list[dict]) -> dict:
+    """Whether each diagnosis code on the claim is on a covered list in the policy in
+    effect. Code does the lookup; the model is never asked to scan the list."""
+    claim_codes = fields.get("claim.icd10")
+    lists = [c for c in policy if c.get("covered_icd10")]
+    missing = []
+    if not claim_codes or not claim_codes.get("documented") or not claim_codes.get("value"):
+        missing.append("claim.icd10")
+    if not lists:
+        missing.append("policy.covered_icd10")
+    if missing:
+        return {"value": None, "missing": missing}
+    covered = {code.strip().upper() for c in lists for code in c["covered_icd10"]}
+    return {"value": [{"code": code, "covered": code.strip().upper() in covered}
+                      for code in claim_codes["value"]],
+            "computed_from": ["claim.icd10", *(c["criterion_id"] for c in lists)]}
 
 
 def remit_codes(fields: dict, codes: dict) -> list[dict]:
@@ -126,7 +146,7 @@ def build_context(case: dict, chunks: list[dict], codes: dict) -> dict:
         "case_id": case["case_id"],
         "fields": [{"field_id": fid, **f} for fid, f in fields.items()],
         "remit_codes": codes_view,
-        "derived_by_code": derived(fields),
+        "derived_by_code": {**derived(fields), "icd10_coverage": icd10_coverage(fields, policy)},
         "policy_in_effect": [_policy_view(c) for c in policy],
     }
     allowed_criteria = [c["criterion_id"] for c in policy]

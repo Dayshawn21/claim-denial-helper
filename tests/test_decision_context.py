@@ -45,10 +45,45 @@ def test_dev_b_missing_care_is_null_with_the_missing_field():
     assert care == {"value": None, "missing": ["rec.conservative_care"]}
 
 
+@pytest.mark.parametrize("dropped", [["end_date"], ["start_date"], ["start_date", "end_date"]])
+def test_care_entry_missing_a_date_names_it(dropped):
+    fields = copy.deepcopy(case_fields(DEV_A))
+    for key in dropped:
+        del fields["rec.conservative_care"]["value"][0][key]
+    entries = derived(fields)["conservative_care_duration_days"]["value"]
+    assert entries[0] == {"modality": "Physical therapy, 2 visits per week",
+                          "duration_days": None, "missing": dropped}
+    assert entries[1] == {"modality": "Naproxen 500 mg twice daily", "duration_days": 42}
+
+
 def test_undocumented_onset_is_not_guessed():
     fields = case_fields(DEV_A)
     fields["rec.pain.onset_date"] = {"label": "x", "documented": False, "value": None}
     assert derived(fields)["pain_duration_days"] == {"value": None, "missing": ["rec.pain.onset_date"]}
+
+
+def coverage(case, chunks=POLICY):
+    return build_context(case, chunks, CODES)["model_input"]["derived_by_code"]["icd10_coverage"]
+
+
+def test_dev_a_diagnosis_is_on_the_covered_list():
+    assert coverage(DEV_A) == {"value": [{"code": "M51.16", "covered": True}],
+                               "computed_from": ["claim.icd10", "A58993.ICD.G1"]}
+
+
+def test_uncovered_diagnosis_is_flagged_by_code():
+    case = copy.deepcopy(DEV_A)
+    case["claim"]["claim.icd10"]["value"] = ["M54.50", "M51.16"]
+    assert coverage(case)["value"] == [{"code": "M54.50", "covered": False},
+                                       {"code": "M51.16", "covered": True}]
+
+
+def test_coverage_names_what_is_missing():
+    case = copy.deepcopy(DEV_A)
+    case["claim"]["claim.icd10"] = {"label": "x", "documented": False, "value": None}
+    assert coverage(case) == {"value": None, "missing": ["claim.icd10"]}
+    no_list = [c for c in POLICY if "covered_icd10" not in c]
+    assert coverage(DEV_A, no_list) == {"value": None, "missing": ["policy.covered_icd10"]}
 
 
 def test_allowed_ids_match_case_and_policy():

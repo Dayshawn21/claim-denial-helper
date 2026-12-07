@@ -110,6 +110,11 @@ def test_null_criterion_stays_valid_for_gather_and_correct(action):
     assert result["outcome"] == "decided" and result["criterion_id"] is None
 
 
+def test_prompt_explains_the_coverage_check():
+    assert "icd10_coverage" in CTX["model_input"]["derived_by_code"]
+    assert "`icd10_coverage`" in decision.PROMPT_PATH.read_text(encoding="utf-8")
+
+
 def test_appeal_on_a_code_rule_is_rejected_but_correct_is_not():
     # DEV-A carries no MA130, so add the code rule to the allowed ids as a case with it would.
     ctx = {**CTX, "allowed_criterion_ids": [*CTX["allowed_criterion_ids"], "CODE.RARC.MA130"]}
