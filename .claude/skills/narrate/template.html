@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ Narrated</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Narrated feature walkthrough template (narrate skill). Placeholders: __TITLE__, __KEY__, SCENES.
+   VOICE everyday learning: a patient tutor reading aloud, one piece at a time
+   IDEA a narrated lecture slide: the drawing lights up as each sentence is spoken
+   PICTURE per scene, a diagram of the real files whose parts light as they're named
+   COLOUR white / black, mint field for the player bar and lit parts
+   TYPE Space Grotesk 700 + Inter
+   LAYOUT player bar on top; stage (diagram) left, transcript right; stacks under 900px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0b0b);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#5a5a5a,#a8a8a8);--line:light-dark(#dcdcdc,#333);--field:light-dark(#b8f5d0,#123524);--acc:light-dark(#127a4b,#b8f5d0);--panel:light-dark(#f6f6f4,#151515);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(26px,3.2vw,36px)}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}
+h3{font-size:17px;margin-bottom:4px}
+p{margin:0}
+code,.mono{font-family:ui-monospace,Consolas,monospace;font-size:14px;overflow-wrap:anywhere}
+.bar{background:var(--field);padding:18px max(5vw,16px)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.wrap{max-width:1240px;margin:0 auto}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:600 16px Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--ink);border-radius:8px;min-height:44px;padding:0 16px;cursor:pointer}
+button:hover{background:var(--panel)}
+button:focus-visible,select:focus-visible,.tx p:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#play{background:var(--ink);color:var(--bg);min-width:116px}
+#play:hover{opacity:.88}
+select{font-weight:400;max-width:220px}
+.lab{font-size:14px;color:var(--ink);display:flex;gap:6px;align-items:center}
+.lab input{width:20px;height:20px;accent-color:var(--acc)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:14px max(5vw,16px) 0;max-width:calc(1240px + 10vw);margin:0 auto}
+.tabs button{flex:none;font-size:14px;min-height:40px;border-color:var(--line);font-weight:600}
+.tabs button[aria-current=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.tabs button.done::after{content:" ✓";color:var(--acc)}
+main{padding:20px max(5vw,16px) 48px}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:start}
+.stage{background:var(--panel);border-radius:10px;padding:clamp(16px,2.4vw,28px);min-height:420px}
+.tx{display:grid;gap:4px}
+.tx p{padding:8px 12px;border-radius:8px;border-left:3px solid transparent;cursor:pointer;color:var(--mute)}
+.tx p.now{color:var(--ink);background:var(--field);border-left-color:var(--acc)}
+.tx p.past{color:var(--ink)}
+.note{font-size:14px;color:var(--mute);margin-top:14px}
+.note.warn{color:var(--warn)}
+.endcard{margin-top:14px;padding:14px;border:1.5px dashed var(--acc);border-radius:10px;display:none}
+.endcard.show{display:block}
+.endcard button{margin-top:10px}
+/* stage parts */
+[data-k]{transition:opacity .35s,box-shadow .35s,background .35s}
+body.live .stage [data-k]{opacity:.32}
+body.live .stage [data-k].seen{opacity:1}
+body.live .stage [data-k].lit{opacity:1;box-shadow:0 0 0 3px var(--acc);background:var(--field)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.col{display:grid;gap:10px}
+.box{border:1.5px solid var(--ink);border-radius:8px;padding:10px 12px;background:var(--bg)}
+.box.d{border-style:dashed}
+.chip{display:inline-block;border:1.5px solid var(--line);border-radius:6px;padding:4px 8px;font:13px ui-monospace,Consolas,monospace;background:var(--bg)}
+.chip.k{border-color:var(--acc);font-weight:700}
+.cap{font-size:13px;color:var(--mute)}
+.chunks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.chunks .chip{text-align:center;padding:6px 2px;font-size:12px}
+.tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tl .box{text-align:center;font-size:14px}
+.tl b{display:block;font-family:"Space Grotesk",Inter,sans-serif;font-size:18px}
+.fld{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:6px 10px;align-items:start;font-size:14px}
+.fld>span:nth-child(odd){color:var(--mute);font-weight:600;padding-top:6px}
+.dur{display:grid;gap:8px}
+.track{position:relative;height:34px;background:var(--bg);border:1.5px solid var(--line);border-radius:6px}
+.fill{position:absolute;top:4px;bottom:4px;border-radius:4px;background:var(--acc);opacity:.85}
+.mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--warn)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.pair .box{font-size:14px}
+.big{font-family:"Space Grotesk",Inter,sans-serif;font-size:22px;font-weight:700}
+.ho{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.ho span{border-radius:6px;padding:6px 4px;text-align:center;font:600 12px Inter,sans-serif;border:1.5px solid var(--line);background:var(--bg)}
+.ho .ap{border-color:var(--acc)}
+.ho .ga{border-style:dashed;border-color:var(--ink)}
+.ho .co{border-color:var(--warn)}
+.ho .tr::after{content:" !";color:var(--warn)}
+.chk{display:grid;gap:8px}
+.chk div{display:flex;gap:10px;align-items:baseline;font-size:15px}
+.chk div::before{content:"✓";color:var(--acc);font-weight:700}
+.pass{font-family:ui-monospace,Consolas,monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px}
+.qs{display:grid;gap:10px}
+.qs .box p{font-size:14px;color:var(--mute);margin-top:4px}
+.stp{margin:6px 0 0;padding-left:20px;font:13px ui-monospace,Consolas,monospace;display:grid;gap:2px}
+.tt{border-collapse:collapse;width:100%;font-size:14px}
+.tt th{text-align:left;color:var(--mute);font-size:13px;padding:6px 8px 6px 0;border-bottom:1.5px solid var(--ink)}
+.tt td{padding:7px 8px 7px 0;border-bottom:1px solid var(--line)}
+.tt td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.ho5{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
+.ho5 .o{border-radius:6px;padding:8px 6px;text-align:center;font:600 14px Inter,sans-serif;border:1.5px dashed var(--ink);background:var(--bg)}
+.ho5 .o i{font-weight:400;font-size:12px;color:var(--mute)}
+.ho5 .ok{border-style:solid;border-color:var(--acc)}
+.mini{margin:6px 0 0;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.eq{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-top:6px}
+.eq span{font-size:13px;color:var(--mute)}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.strip span{border-radius:6px;padding:8px 6px;text-align:center;font:600 14px Inter,sans-serif;border:1.5px solid var(--line);background:var(--bg)}
+.strip span i{font-weight:400;font-size:12px;color:var(--mute)}
+.strip .off{text-decoration:line-through;text-decoration-color:var(--warn)}
+.strip .on{border-color:var(--acc);background:var(--field)}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.stage{min-height:0}}
+@media(max-width:600px){.chunks{grid-template-columns:repeat(3,minmax(0,1fr))}.tl{grid-template-columns:repeat(2,minmax(0,1fr))}.pair{grid-template-columns:minmax(0,1fr)}.fld{grid-template-columns:6em minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){[data-k]{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="wrap">
+    <h1>__TITLE__, narrated</h1>
+    <div class="ctl">
+      <button id="prev" type="button" aria-label="Previous piece">‹ Prev</button>
+      <button id="play" type="button">▶ Play</button>
+      <button id="next" type="button" aria-label="Next piece">Next ›</button>
+      <select id="rate" aria-label="Speed"><option value="0.85">Slower</option><option value="1" selected>Normal speed</option><option value="1.15">Faster</option></select>
+      <select id="voice" aria-label="Voice"><option value="">Default voice</option></select>
+      <label class="lab"><input id="hold" type="checkbox" checked> Pause after each piece</label>
+    </div>
+  </div>
+</div>
+
+<nav class="tabs" id="tabs" aria-label="Pieces"></nav>
+
+<main>
+  <div class="wrap grid">
+    <section class="stage" id="stage" aria-live="off"></section>
+    <section>
+      <h2 id="stitle"></h2>
+      <div class="tx" id="tx"></div>
+      <div class="endcard" id="end">
+        <p><b>End of this piece.</b> Any questions? Take a moment, then continue.</p>
+        <button id="cont" type="button">Continue to the next piece ›</button>
+      </div>
+      <p class="note" id="note">Press Play. Your browser's built-in voice reads each line; click any line to jump to it. Space plays or pauses, arrow keys change piece.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+{
+/*SCENES*/
+const $=id=>document.getElementById(id);
+const stage=$("stage"),tx=$("tx"),tabs=$("tabs"),note=$("note"),end=$("end"),playB=$("play"),vSel=$("voice");
+const synth=("speechSynthesis" in window)?window.speechSynthesis:null;
+let si=0,li=0,playing=false,token=0,timer=null,watch=null,timerMode=!synth,voices=[];
+const done=new Set();
+let saved={};try{saved=JSON.parse(localStorage.getItem("__KEY__")||"{}")}catch(e){}
+if(Number.isInteger(saved.si)&&saved.si>=0&&saved.si<S.length)si=saved.si;
+if(saved.rate)$("rate").value=saved.rate;
+function save(){try{localStorage.setItem("__KEY__",JSON.stringify({si,rate:$("rate").value,voiceName:saved.voiceName||""}))}catch(e){}}
+
+function loadVoices(){
+  if(!synth)return;
+  voices=synth.getVoices().filter(v=>/^en/i.test(v.lang));
+  if(!voices.length)return;
+  const pref=/natural|neural|google us|samantha|aria|jenny|guy|daniel/i;
+  voices.sort((a,b)=>(pref.test(b.name)?1:0)-(pref.test(a.name)?1:0));
+  vSel.innerHTML=voices.map((v,i)=>`<option value="${i}">${v.name.replace(/[<>&"]/g,"")}</option>`).join("");
+  const want=voices.findIndex(v=>v.name===saved.voiceName);
+  vSel.value=String(want>=0?want:0);
+}
+if(synth){loadVoices();synth.onvoiceschanged=loadVoices}
+
+function drawTabs(){
+  tabs.innerHTML=S.map((s,i)=>`<button type="button" data-i="${i}" aria-current="${i===si}" class="${done.has(i)?"done":""}">${i===0?"Intro":i===S.length-1?"Wrap-up":"Piece "+i}</button>`).join("");
+}
+function render(){
+  const s=S[si];
+  stage.innerHTML=s.v;
+  $("stitle").textContent=s.t;
+  tx.innerHTML=s.n.map((l,i)=>`<p tabindex="0" data-i="${i}">${l[0].replace(/&/g,"&amp;").replace(/</g,"&lt;")}</p>`).join("");
+  end.classList.remove("show");
+  $("cont").textContent=si<S.length-1?"Continue to the next piece ›":"Start over from the intro";
+  drawTabs();mark(-1);save();
+}
+function mark(cur){
+  const ps=tx.querySelectorAll("p");
+  ps.forEach((p,i)=>{p.classList.toggle("now",i===cur);p.classList.toggle("past",i<cur)});
+  const lines=S[si].n,lit=cur>=0?lines[cur][1]:"",seen=new Set(lines.slice(0,Math.max(cur,0)).map(l=>l[1]).filter(Boolean));
+  stage.querySelectorAll("[data-k]").forEach(el=>{const k=el.dataset.k;el.classList.toggle("lit",!!lit&&k===lit);el.classList.toggle("seen",seen.has(k))});
+  if(cur>=0&&ps[cur]&&window.innerWidth>900)ps[cur].scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+function setPlaying(p){
+  playing=p;document.body.classList.toggle("live",p||li>0);
+  playB.textContent=p?"❚❚ Pause":"▶ Play";
+}
+function stopSpeech(){token++;clearTimeout(timer);clearTimeout(watch);if(synth)synth.cancel()}
+function finishScene(){
+  done.add(si);drawTabs();setPlaying(false);mark(-1);document.body.classList.remove("live");
+  if($("hold").checked||si===S.length-1){end.classList.add("show");$("cont").focus({preventScroll:true})}
+  else{si++;li=0;render();setPlaying(true);sayLine()}
+}
+function sayLine(){
+  const lines=S[si].n;
+  if(li>=lines.length){finishScene();return}
+  mark(li);
+  const my=++token,l=lines[li],text=l[2]||l[0];
+  const nextLine=()=>{if(my!==token||!playing)return;li++;sayLine()};
+  if(timerMode){timer=setTimeout(nextLine,Math.max(2200,text.split(/\s+/).length*420/Number($("rate").value)));return}
+  const u=new SpeechSynthesisUtterance(text);
+  u.rate=Number($("rate").value);
+  const v=voices[Number(vSel.value)];if(v)u.voice=v;
+  let started=false;
+  u.onstart=()=>{started=true;clearTimeout(watch)};
+  u.onend=nextLine;
+  u.onerror=e=>{if(my!==token)return;if(e.error==="interrupted"||e.error==="canceled")return;toTimer()};
+  watch=setTimeout(()=>{if(!started&&my===token)toTimer()},3000);
+  synth.speak(u);
+  function toTimer(){
+    if(my!==token)return;timerMode=true;synth.cancel();
+    note.textContent="Your browser's voice isn't available here, so the lines will advance on their own. Read along, or try Chrome or Edge.";note.classList.add("warn");
+    token++;sayLine();
+  }
+}
+function play(){
+  if(playing){stopSpeech();setPlaying(false);return}
+  end.classList.remove("show");
+  if(li>=S[si].n.length)li=0;
+  setPlaying(true);sayLine();
+}
+function go(i,auto){
+  if(i<0||i>=S.length)return;
+  stopSpeech();si=i;li=0;setPlaying(false);document.body.classList.remove("live");render();
+  if(auto){setPlaying(true);sayLine()}
+}
+playB.addEventListener("click",play);
+$("prev").addEventListener("click",()=>go(si-1,false));
+$("next").addEventListener("click",()=>go(si+1,false));
+$("cont").addEventListener("click",()=>go(si<S.length-1?si+1:0,true));
+$("rate").addEventListener("change",save);
+vSel.addEventListener("change",()=>{const v=voices[Number(vSel.value)];saved.voiceName=v?v.name:"";save()});
+tabs.addEventListener("click",e=>{const b=e.target.closest("button");if(b)go(Number(b.dataset.i),false)});
+const jump=e=>{const p=e.target.closest("p[data-i]");if(!p)return;stopSpeech();li=Number(p.dataset.i);end.classList.remove("show");setPlaying(true);sayLine()};
+tx.addEventListener("click",jump);
+tx.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();jump(e)}});
+document.addEventListener("keydown",e=>{
+  if(e.target.closest("select,input"))return;
+  if(e.key===" "&&!e.target.closest("button,p[data-i]")){e.preventDefault();play()}
+  else if(e.key==="ArrowRight")go(si+1,false);
+  else if(e.key==="ArrowLeft")go(si-1,false);
+});
+window.addEventListener("pagehide",()=>{if(synth)synth.cancel()});
+render();
+}
+</script>
+</body>
+</html>
