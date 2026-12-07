@@ -22,18 +22,40 @@ def log_path(override: Path | None = None) -> Path:
     return p if p.is_absolute() else PROJECT_ROOT / p
 
 
+class UnreadableLog(ValueError):
+    """A log line that is not a JSON object with a string "ts"."""
+
+
 def append(entry: dict, path: Path | None = None) -> None:
     p = log_path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
+    # A write cut off mid-line leaves no trailing newline; start a fresh line so
+    # this entry stays readable instead of being glued onto the broken one.
+    starts_mid_line = False
+    if p.exists() and p.stat().st_size > 0:
+        with p.open("rb") as f:
+            f.seek(-1, 2)
+            starts_mid_line = f.read(1) != b"\n"
     with p.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, sort_keys=True) + "\n")
+        f.write(("\n" if starts_mid_line else "") + json.dumps(entry, sort_keys=True) + "\n")
 
 
 def _entries_on(day: str, path: Path) -> list[dict]:
+    """Entries logged on `day`. Raises UnreadableLog naming the first bad line."""
     if not path.exists():
         return []
+    entries = []
     with path.open(encoding="utf-8") as f:
-        entries = [json.loads(line) for line in f if line.strip()]
+        for number, line in enumerate(f, start=1):
+            if not line.strip():
+                continue
+            try:
+                e = json.loads(line)
+            except json.JSONDecodeError:
+                e = None
+            if not isinstance(e, dict) or not isinstance(e.get("ts"), str):
+                raise UnreadableLog(f"line {number}")
+            entries.append(e)
     return [e for e in entries if e["ts"][:10] == day]
 
 
@@ -59,7 +81,11 @@ def check_cap(now: datetime, model: str, max_tokens: int, path: Path | None = No
     cap = read_cap()
     if cap is None:
         return f"{CAP_ENV} is not set to a positive number; live calls are disabled."
-    today = _entries_on(_utc_day(now), log_path(path))
+    p = log_path(path)
+    try:
+        today = _entries_on(_utc_day(now), p)
+    except UnreadableLog as e:
+        return f"Call log {p} is unreadable at {e}; live calls are disabled until it is repaired."
     if any(e.get("cost_usd") is None and e.get("response_model") for e in today):
         return "A call today has an unknown cost; live calls are disabled until it is priced."
     worst_case = max_output_cost(model, max_tokens)

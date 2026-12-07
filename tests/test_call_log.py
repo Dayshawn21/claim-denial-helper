@@ -66,6 +66,28 @@ def test_blocked_or_errored_entries_do_not_fail_closed(log):
     assert call_log.check_cap(NOW, MODEL, 1_000, log) is None
 
 
+def test_truncated_line_blocks_with_clear_reason(log):
+    call_log.append(entry("2026-12-04T09:00:00+00:00", 0.1), log)
+    with log.open("a", encoding="utf-8") as f:
+        f.write('{"ts": "2026-12-04T10:0')  # process killed mid-write
+    reason = call_log.check_cap(NOW, MODEL, 1_000, log)
+    assert reason and "unreadable" in reason and "line 2" in reason
+
+
+@pytest.mark.parametrize("line", ['{"cost_usd": 0.1}', '{"ts": 5}', "[1, 2]", '"text"'])
+def test_entry_without_usable_timestamp_blocks(log, line):
+    log.write_text(line + "\n", encoding="utf-8")
+    reason = call_log.check_cap(NOW, MODEL, 1_000, log)
+    assert reason and "unreadable" in reason and "line 1" in reason
+
+
+def test_append_after_truncated_line_starts_a_new_line(log):
+    log.write_text('{"ts": "2026-12-04T10:0', encoding="utf-8")
+    call_log.append(entry("2026-12-04T11:00:00+00:00", 0.2), log)
+    last = log.read_text(encoding="utf-8").splitlines()[-1]
+    assert json.loads(last)["cost_usd"] == 0.2
+
+
 def test_default_log_path_is_under_project_root(tmp_path, monkeypatch):
     monkeypatch.delenv(call_log.LOG_ENV, raising=False)
     monkeypatch.chdir(tmp_path)

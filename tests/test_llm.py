@@ -158,6 +158,16 @@ def test_cap_refusal_makes_no_call(log, monkeypatch):
     assert logged(log)[0]["outcome"] == "blocked_by_cap"
 
 
+def test_unreadable_log_is_blocked_and_logged(log):
+    log.write_text('{"ts": "2026-12-04T10:0', encoding="utf-8")  # process killed mid-write
+    client = FakeClient(response())
+    result = run(client, log)
+    assert result.outcome == "blocked_by_cap" and "unreadable" in result.reason
+    assert client.calls == []
+    last = log.read_text(encoding="utf-8").splitlines()[-1]
+    assert json.loads(last)["outcome"] == "blocked_by_cap"
+
+
 def test_effort_is_required_and_validated(log):
     with pytest.raises(TypeError):
         call_model(system="s", messages=MESSAGES, client=FakeClient(response()), log_path=log)
