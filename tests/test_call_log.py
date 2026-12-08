@@ -27,15 +27,30 @@ def test_append_writes_one_json_line_per_entry(log):
     assert [json.loads(line)["cost_usd"] for line in lines] == [0.1, 0.2]
 
 
-def test_empty_log_spends_zero(log):
-    assert call_log.spent_today(NOW, log) == 0
+def test_empty_log_spends_zero(log, monkeypatch):
     assert call_log.check_cap(NOW, MODEL, 16_000, log) is None
+    monkeypatch.setenv(call_log.CAP_ENV, "0.01")
+    reason = call_log.check_cap(NOW, MODEL, 16_000, log)  # worst case $0.32
+    assert reason and "spent $0.0000" in reason
 
 
-def test_other_utc_days_are_ignored(log):
-    call_log.append(entry("2026-12-03T23:59:59+00:00", 4.0), log)
+def test_other_utc_days_are_ignored(log, monkeypatch):
+    call_log.append(entry("2026-12-03T23:59:59+00:00", 4.6), log)
     call_log.append(entry("2026-12-04T00:00:01+00:00", 0.5), log)
-    assert call_log.spent_today(NOW, log) == pytest.approx(0.5)
+    # Counting yesterday's $4.60 would put $5.10 + $0.32 over the $5 cap.
+    assert call_log.check_cap(NOW, MODEL, 16_000, log) is None
+    monkeypatch.setenv(call_log.CAP_ENV, "0.6")
+    reason = call_log.check_cap(NOW, MODEL, 16_000, log)
+    assert reason and "spent $0.5000" in reason
+
+
+def test_spend_sums_todays_entries_and_counts_unpriced_failures_as_zero(log, monkeypatch):
+    call_log.append(entry("2026-12-04T08:00:00+00:00", 0.25), log)
+    call_log.append(entry("2026-12-04T09:00:00+00:00", None, response_model=None), log)
+    call_log.append(entry("2026-12-04T10:00:00+00:00", 0.125), log)
+    monkeypatch.setenv(call_log.CAP_ENV, "0.5")
+    reason = call_log.check_cap(NOW, MODEL, 16_000, log)
+    assert reason and "spent $0.3750" in reason
 
 
 def test_refused_when_worst_case_would_exceed_cap(log):
