@@ -47,10 +47,10 @@
 **Suggested fix:** Construct the client with `max_retries=0` (the cap and the caller already handle a failed call), or count an `error` after a sent request at its worst-case cost.
 **Resolution:** Confirmed 2026-12-08 against the installed SDK (anthropic 2.17.0): `DEFAULT_MAX_RETRIES = 2`, and the client retries 408, 409, 429, 5xx and transport failures such as timeouts. An offline probe with a mock transport returning 500 saw 3 attempts from the default client and 1 with `max_retries=0`. Fixed: `call_model` builds its client with `anthropic.Anthropic(max_retries=0)`, so one cap reservation covers the one attempt sent; a failed attempt is logged as `error` as before. Test: `tests/test_llm.py::test_default_client_never_retries`. Whether Anthropic bills a client-side timeout is still unknown, but no attempt now goes out beyond the one reserved.
 
-### F-29 [P3] unverified - A receipt date before the notice date would discard a paid run
+### F-29 [P3] fixed - A receipt date before the notice date would discard a paid run
 
 **File:** backend/review.py:69
 **Found:** 2026-12-08 by /audit (scope: full; all lenses)
 **Why it matters:** `redetermination_deadline` raises `ValueError` when the documented receipt date is earlier than the notice date, and `scripts/decide.py` builds the review after the paid call, so the run would not be saved. No dev case has that pattern, so it is unconfirmed.
 **Suggested fix:** Have the deadline report reversed dates as not computable (as F-34 did for durations), or catch it in `build_review` and save the run with the deadline marked unavailable.
-**Resolution:**
+**Resolution:** Confirmed 2026-12-08 with a synthetic DEV-A whose documented receipt date is before its notice date: `redetermination_deadline` raised `ValueError` and `save_run` saved nothing. Fixed: the deadline now returns `{"reversed": ["notice_date", "documented_receipt_date"]}` (not computable, like F-34's durations), export prints "not computable, documented receipt date is before the notice date", and the run review page says the same; `renderableReview` in `frontend/lib/review.ts` accepts the new shape, so the page no longer falls back to "Review unavailable" (found in PR review). Tests: `test_7_receipt_before_notice_is_not_computable_not_an_error`, `test_receipt_before_notice_still_builds_and_exports_a_review`, `test_receipt_before_notice_still_saves_the_paid_run`, and `frontend/lib/review.test.mjs`.

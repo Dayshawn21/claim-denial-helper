@@ -103,7 +103,8 @@ Model calls go through `backend/llm.py`. They are refused unless
 
 - Frontend setup: `npm --prefix frontend install` (Next.js 16, App Router, TypeScript, plain CSS)
 - Frontend dev server: `npm --prefix frontend run dev` (http://localhost:3000; needs the API dev server running; `CDH_API_URL` overrides the API address, default http://127.0.0.1:8000; the browser never calls the API directly)
-- Verify: `.venv/Scripts/python -m pytest` then `npm --prefix frontend run lint` then `npm --prefix frontend run build`
+- Frontend tests: `npm --prefix frontend test` (Node's built-in test runner over `frontend/lib/*.test.mjs`; no extra dependencies)
+- Verify: `.venv/Scripts/python -m pytest` then `npm --prefix frontend test` then `npm --prefix frontend run lint` then `npm --prefix frontend run build`
 
 Browser testing is also opt-in. Run `/tests browser` or `$tests browser` to add
 or normalize a browser harness and document its exact command as `Browser

@@ -9,13 +9,16 @@ export function renderableReview(value: unknown): Review | null {
   if (!value || typeof value !== "object") return null;
   const r = value as Record<string, unknown>;
   const d = r.deadline as Record<string, unknown> | null | undefined;
-  // Same rule as the renderer: a `missing` key means the missing shape, whatever else is there.
+  // Same order as the renderer: a `reversed` key, then a `missing` key, picks that shape,
+  // whatever else is there.
   const deadlineOk =
     !!d &&
     typeof d === "object" &&
-    ("missing" in d
-      ? Array.isArray(d.missing) && d.missing.every(isStr)
-      : isStr(d.deadline) && Array.isArray(d.steps) && d.steps.every(isStr));
+    ("reversed" in d
+      ? Array.isArray(d.reversed) && d.reversed.every(isStr)
+      : "missing" in d
+        ? Array.isArray(d.missing) && d.missing.every(isStr)
+        : isStr(d.deadline) && Array.isArray(d.steps) && d.steps.every(isStr));
   const c = r.check as Record<string, unknown> | null | undefined;
   const checkOk =
     c === null ||

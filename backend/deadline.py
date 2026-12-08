@@ -19,8 +19,9 @@ Processing Manual (Pub. 100-04), Chapter 29, chapter rev. 12423 (issued 12-20-23
 Good-cause extensions (§240.1-240.5) are out of scope: they are a contractor
 finding, not a calculation.
 
-The function returns either {"deadline", "steps"} or {"missing": [...]}. It
-never guesses a date it was not given.
+The function returns {"deadline", "steps"}, {"missing": [...]}, or
+{"reversed": ["notice_date", "documented_receipt_date"]} when the documented
+receipt date is before the notice date. It never guesses a date it was not given.
 """
 
 from __future__ import annotations
@@ -39,6 +40,10 @@ class DeadlineResult(TypedDict):
 
 class MissingResult(TypedDict):
     missing: list[str]
+
+
+class ReversedResult(TypedDict):
+    reversed: list[str]
 
 
 # --- Federal holiday calendar (5 U.S.C. 6103), with observed dates ----------
@@ -117,7 +122,7 @@ def _fmt(d: date) -> str:
 def redetermination_deadline(
     notice_date: date | None,
     documented_receipt_date: date | None = None,
-) -> DeadlineResult | MissingResult:
+) -> DeadlineResult | MissingResult | ReversedResult:
     """Compute the first-level redetermination filing deadline.
 
     notice_date: date printed on the MSN or RA (initial determination notice).
@@ -128,7 +133,8 @@ def redetermination_deadline(
 
     if documented_receipt_date is not None:
         if notice_date is not None and documented_receipt_date < notice_date:
-            raise ValueError("documented receipt date precedes the notice date")
+            # Not computable rather than an error: a review is built after a paid call.
+            return {"reversed": ["notice_date", "documented_receipt_date"]}
         receipt = documented_receipt_date
         if notice_date is not None:
             steps.append(f"Notice dated {_fmt(notice_date)}.")

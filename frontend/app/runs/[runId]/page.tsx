@@ -228,6 +228,13 @@ function Unavailable({ run }: { run: RunDetail }) {
 }
 
 function DeadlineView({ deadline }: { deadline: Deadline }) {
+  if ("reversed" in deadline) {
+    return (
+      <p className="deadline-missing">
+        Deadline not computable. The documented receipt date is before the notice date.
+      </p>
+    );
+  }
   if ("missing" in deadline) {
     return (
       <>

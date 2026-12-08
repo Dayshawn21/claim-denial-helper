@@ -239,3 +239,21 @@ def test_decided_run_without_a_cited_field_list_is_blocked(field_ids):
     assert review["reason"] == "No draft generated: no field ids were cited"
     assert review["facts"] == [] and review["check"] is None
     assert review["field_ids"] == []  # the review screen only reads a list of strings
+
+
+def _reversed_receipt_case():
+    # F-29: a synthetic DEV-A whose documented receipt date is before the notice date.
+    case = json.loads(json.dumps(DEV_A))
+    case["remit"]["remit.documented_receipt_date"].update(documented=True, value="2026-09-01")
+    return case
+
+
+def test_receipt_before_notice_still_builds_and_exports_a_review():
+    case = _reversed_receipt_case()
+    review = build_review(decided("DEV-A", "appeal", ["rec.conservative_care",
+                                                      "rec.pain.onset_date"], A_PROSE), case)
+    assert review["outcome"] == "appeal_draft"
+    assert review["deadline"] == {"reversed": ["notice_date", "documented_receipt_date"]}
+    out = export(_approved(_saved(review), case), case)
+    assert out["text"].endswith("Redetermination deadline: not computable, "
+                                "documented receipt date is before the notice date")
