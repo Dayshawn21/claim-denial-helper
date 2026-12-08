@@ -33,17 +33,22 @@ def _usage_cost(model: str | None, usage: Any) -> float | None:
 
 def cost_usd(model: str | None, usage: Any, *, requested_model: str | None = None) -> float | None:
     """Cost of one response. `model` is the response model, used only when usage has
-    no iterations. An iteration that names no model is the requested-model hop (F-04),
-    so it is priced at `requested_model`, never at a fallback's rate.
+    no iterations. An iteration that names no model ran on `requested_model` unless the
+    response was fallback-served: then it may be the declined requested-model hop or an
+    earlier hop on the fallback, so its rate is unknown and the cost is None (F-04).
     Returns None if any served model is unpriced or unknown."""
     iterations = getattr(usage, "iterations", None)
     if not iterations:
         return _usage_cost(model, usage)
+    fallback_served = any(getattr(it, "type", None) == "fallback_message" for it in iterations)
     total = 0.0
     for it in iterations:
         if getattr(it, "type", None) not in _PRICED_ITERATION_TYPES:
             return None
-        cost = _usage_cost(getattr(it, "model", None) or requested_model, it)
+        it_model = getattr(it, "model", None)
+        if it_model is None and fallback_served:
+            return None
+        cost = _usage_cost(it_model or requested_model, it)
         if cost is None:
             return None
         total += cost
