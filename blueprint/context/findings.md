@@ -23,13 +23,13 @@
 **Suggested fix:** In `load_case`, also raise when `case.get("case_id") != case_id`, and add a test that `load_case("dev-a")` raises `ValueError`.
 **Resolution:**
 
-### F-23 [P3] open - Seed-data tests do not tie a case's id and split to its file
+### F-23 [P3] fixed - Seed-data tests do not tie a case's id and split to its file
 
 **File:** tests/test_seed_data.py:21
 **Found:** 2026-12-08 by /audit (scope: full; all lenses)
 **Why it matters:** `load_seed` takes `case_id` and `split` from the file's contents, while `load_case` finds dev cases by file name. A held-out file that said `"split": "dev"` would be listed under `/cases?split=dev` and nothing would fail. All 15 files are consistent today.
 **Suggested fix:** In the case well-formedness test, assert `case["case_id"]` equals the file stem and `case["split"]` equals the parent folder (`dev` or `heldout`).
-**Resolution:**
+**Resolution:** Fixed 2026-12-08: `test_case_is_well_formed` now asserts `case_id` equals the file stem and `split` equals the parent folder. Checked against deliberately broken copies of HO-01 (`"split": "dev"`, then `"case_id": "HO-99"`): each failed the test at the new assertion; the data was restored. Review follow-up: the test is now parameterized by file path (folder gives the expected split, stem the expected id) and `test_case_ids_are_unique_across_splits` was added, so a copy of `dev/DEV-A.json` placed in `heldout/` (which passed before) now fails both.
 
 ### F-24 [P3] fixed - `spent_today` is unused outside its tests
 
