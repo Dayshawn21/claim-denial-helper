@@ -139,6 +139,24 @@ def test_no_review_when_it_cannot_be_built(doc, case):
                           in_effect(case) if case else [], CODES) == (None, None)
 
 
+def test_rebuild_uses_the_trimmed_prose(monkeypatch):
+    # F-40: a short sentence padded with whitespace passes the cap; the padding must
+    # not reach the prose check on every rebuild.
+    sentence = "The record does not document conservative care."
+    seen = []
+
+    def spy(decision, *args, **kwargs):
+        seen.append(decision["prose"])
+        return real(decision, *args, **kwargs)
+
+    real = api.build_review
+    monkeypatch.setattr(api, "build_review", spy)
+    doc = {**feature4_run(), "prose": " " * 5000 + sentence + "\n" * 5000}
+    review, source = api.run_review(doc, load_case("DEV-B"), in_effect("DEV-B"), CODES)
+    assert seen == [sentence]
+    assert source == "rebuilt" and review["prose"] == sentence
+
+
 def test_rebuild_refuses_a_criterion_not_in_effect_on_the_date_of_service():
     # F-21: L39240 starts 2026-04-16, so nothing of it applies to a 2000-01-01 service.
     case = load_case("DEV-B")
