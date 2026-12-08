@@ -34,7 +34,7 @@ def test_iterations_summed_per_model():
                 output_tokens=200, cache_creation_input_tokens=0, cache_read_input_tokens=0)
     u = usage(input_tokens=3000, output_tokens=300, iterations=[first, second])
     expected = (3000 * 4.00 + 300 * 20.00) / 1_000_000
-    assert cost_usd("claude-opus-5-5", u) == pytest.approx(expected)
+    assert cost_usd("claude-opus-5-5", u, requested_model="claude-opus-5-5") == pytest.approx(expected)
 
 
 def test_unpriced_fallback_model_is_none():
@@ -42,7 +42,8 @@ def test_unpriced_fallback_model_is_none():
                cache_creation_input_tokens=0, cache_read_input_tokens=0)
     second = NS(type="fallback_message", model="claude-opus-4-8", input_tokens=10,
                 output_tokens=1, cache_creation_input_tokens=0, cache_read_input_tokens=0)
-    assert cost_usd("claude-opus-4-8", usage(iterations=[first, second])) is None
+    assert cost_usd("claude-opus-4-8", usage(iterations=[first, second]),
+                    requested_model="claude-opus-5-5") is None
 
 
 def test_unknown_model_is_none():
@@ -54,3 +55,24 @@ def test_max_call_cost_adds_the_input_bound():
     assert max_call_cost("claude-opus-5-5", 16_529, 16_000) == pytest.approx(0.386116)
     assert max_call_cost("claude-opus-5-5", 0, 16_000) == pytest.approx(0.32)
     assert max_call_cost("claude-unknown", 10, 100) is None
+
+
+def test_unattributed_iteration_priced_at_requested_model(monkeypatch):
+    # F-04: in a fallback-served response, response.model is the fallback. The declined
+    # requested-model hop may name no model; it must be priced at the requested model.
+    import backend.pricing as pricing
+    monkeypatch.setitem(pricing.PRICES, "claude-cheap",
+                        {"input": 1.00, "output": 5.00, "cache_write": 1.25, "cache_read": 0.10})
+    declined = NS(type="message", model=None, input_tokens=1000, output_tokens=100,
+                  cache_creation_input_tokens=0, cache_read_input_tokens=0)
+    served = NS(type="fallback_message", model="claude-cheap", input_tokens=2000,
+                output_tokens=200, cache_creation_input_tokens=0, cache_read_input_tokens=0)
+    u = usage(iterations=[declined, served])
+    expected = (1000 * 4.00 + 100 * 20.00 + 2000 * 1.00 + 200 * 5.00) / 1_000_000
+    assert cost_usd("claude-cheap", u, requested_model="claude-opus-5-5") == pytest.approx(expected)
+
+
+def test_unattributed_iteration_without_requested_model_is_none():
+    it = NS(type="message", model=None, input_tokens=10, output_tokens=1,
+            cache_creation_input_tokens=0, cache_read_input_tokens=0)
+    assert cost_usd("claude-opus-5-5", usage(iterations=[it])) is None

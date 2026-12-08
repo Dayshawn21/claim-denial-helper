@@ -31,9 +31,11 @@ def _usage_cost(model: str | None, usage: Any) -> float | None:
     return total / 1_000_000
 
 
-def cost_usd(model: str | None, usage: Any) -> float | None:
-    """Cost of one response. `model` is the response model, used when an
-    iteration does not name its own. Returns None if any served model is unpriced."""
+def cost_usd(model: str | None, usage: Any, *, requested_model: str | None = None) -> float | None:
+    """Cost of one response. `model` is the response model, used only when usage has
+    no iterations. An iteration that names no model is the requested-model hop (F-04),
+    so it is priced at `requested_model`, never at a fallback's rate.
+    Returns None if any served model is unpriced or unknown."""
     iterations = getattr(usage, "iterations", None)
     if not iterations:
         return _usage_cost(model, usage)
@@ -41,7 +43,7 @@ def cost_usd(model: str | None, usage: Any) -> float | None:
     for it in iterations:
         if getattr(it, "type", None) not in _PRICED_ITERATION_TYPES:
             return None
-        cost = _usage_cost(getattr(it, "model", None) or model, it)
+        cost = _usage_cost(getattr(it, "model", None) or requested_model, it)
         if cost is None:
             return None
         total += cost
