@@ -144,12 +144,26 @@ def test_unrelated_type_error_propagates(log):
 
 
 def test_client_construction_failure_is_logged(log, monkeypatch):
-    def broken_client():
+    def broken_client(**kwargs):
         raise anthropic.CredentialsError("cannot load profile")
 
     monkeypatch.setattr(anthropic, "Anthropic", broken_client)
     result = call_model(system="s", messages=MESSAGES, effort="low", now=NOW, log_path=log)
     assert result.outcome == "error" and "cannot load profile" in result.reason
+
+
+def test_default_client_never_retries(log, monkeypatch):
+    # The cap reserves one attempt; SDK retries would send (and bill) more (F-28).
+    built = []
+
+    def client_factory(**kwargs):
+        built.append(kwargs)
+        return FakeClient(response())
+
+    monkeypatch.setattr(anthropic, "Anthropic", client_factory)
+    result = call_model(system="s", messages=MESSAGES, effort="low", now=NOW, log_path=log)
+    assert result.outcome == "completed"
+    assert built == [{"max_retries": 0}]
 
 
 def test_cap_refusal_makes_no_call(log, monkeypatch):

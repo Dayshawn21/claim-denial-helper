@@ -58,9 +58,10 @@ def _call(entry: dict, system: str, messages: list[dict], effort: str, max_token
     if output_format is not None:
         output_config["format"] = output_format
     try:
-        client = client or anthropic.Anthropic()
-        # No server-side fallback (F-16): each attempt is billed, and the cap can
-        # only bound one. A policy decline comes back as stop_reason "refusal".
+        # No SDK retries (F-28) and no server-side fallback (F-16): the cap reserves
+        # one attempt, so only one is sent. A failed call is logged as an error.
+        # A policy decline comes back as stop_reason "refusal".
+        client = client or anthropic.Anthropic(max_retries=0)
         response = client.beta.messages.create(
             model=MODEL, max_tokens=max_tokens, system=system, messages=messages,
             thinking={"type": "adaptive"}, output_config=output_config,
