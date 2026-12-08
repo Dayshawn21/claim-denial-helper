@@ -40,6 +40,13 @@ def test_ci6_fact_names_every_repeat_pathway():
     text = criterion_fact(ci6)["text"]
     assert "50%" in text and "3 months" in text  # the first injection eased pain
     assert "ability to perform previously painful movements and ADLs" in text  # or function
+    # The LCD's qualifiers stay: thresholds are minimums, the changed technique is
+    # conditional, and the record must carry medical necessity as well as rationale.
+    assert "minimum of consistent 50% improvement in pain" in text
+    assert "at least 50% consistent improvement in the ability" in text
+    assert "did not respond well to the first injection" in text  # not only a total failure
+    assert "medication if appropriate" in text
+    assert "rationale and medical necessity for the second ESI documented" in text
     assert "14 days" in text and "different approach" in text  # the first injection failed
 
 
