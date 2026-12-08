@@ -15,13 +15,13 @@
 **Suggested fix:** Pass the requested model (`MODEL`) as the default for iterations that do not name a model, keeping `response.model` only for the iteration-less case, and adjust `test_iterations_summed_per_model`. No current requirement is lost.
 **Resolution:** Re-examined 2026-12-08 by /audit: since F-16 the request sends no fallbacks, so no fallback-served response is expected and this path is unreachable while that holds. Left open: the pricing code still has the defect if fallbacks or a second priced model return. Fixed 2026-12-08: `cost_usd` takes a keyword `requested_model` (passed `MODEL` from `backend/llm.py`); `response.model` is used only when usage has no iterations. An iteration that names no model is priced at `requested_model` only when the response has no `fallback_message` entry. In a fallback-served response the SDK lets both the declined requested-model hop and the fallback's earlier tool-loop hops be unnamed `message` entries, so such a hop cannot be attributed and the cost is None (fail closed, as for unpriced models; the spend cap then blocks the day). Tests: `test_unattributed_iteration_priced_at_requested_model`, `test_unattributed_iteration_in_fallback_response_is_none` (failed before the change), `test_named_iterations_in_fallback_response_priced_per_model`, `test_unattributed_iteration_without_requested_model_is_none`.
 
-### F-22 [P3] open - A wrongly cased case id passes the dev-case check on Windows
+### F-22 [P3] fixed - A wrongly cased case id passes the dev-case check on Windows
 
 **File:** backend/decision_context.py:27
 **Found:** 2026-12-08 by /audit (scope: full; all lenses)
 **Why it matters:** `load_case("dev-a")` succeeds on Windows because the filesystem ignores case and `_CASE_ID` allows lowercase, so `scripts/decide.py dev-a` would make the paid call and save the run as `dev-a-<ts>.json` with `case_id` "dev-a". After `load_db`, that run is not listed under DEV-A and `/runs/{id}` finds no case, so it shows no review. Held-out protection is unaffected.
 **Suggested fix:** In `load_case`, also raise when `case.get("case_id") != case_id`, and add a test that `load_case("dev-a")` raises `ValueError`.
-**Resolution:**
+**Resolution:** Fixed 2026-12-08: `load_case` now raises `ValueError` unless the file's `case_id` equals the requested id exactly, so `dev-a` is refused before any model call; `test_only_dev_cases_load` covers `dev-a`.
 
 ### F-23 [P3] fixed - Seed-data tests do not tie a case's id and split to its file
 
