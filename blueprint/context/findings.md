@@ -55,30 +55,6 @@
 **Suggested fix:** Have `check_cap` sum through one helper (pass it the `today` list) or delete `spent_today` and move its tests to `check_cap`. No current requirement is lost.
 **Resolution:**
 
-### F-25 [P3] open - The verdict label lookup is not guarded against inherited keys
-
-**File:** frontend/app/runs/[runId]/page.tsx:173
-**Found:** 2026-12-08 by /audit (scope: full; all lenses)
-**Why it matters:** `ACTION_LABEL[review.action] ?? review.action` reads a plain object (frontend/app/action.tsx:6), so a stored action such as "constructor" returns a function and the verdict renders empty. Reachable only through an imported run file, since `renderableReview` checks only that `action` is a string.
-**Suggested fix:** Use the existing `isAction` guard that `ActionChip` uses: `isAction(review.action) ? ACTION_LABEL[review.action] : review.action`.
-**Resolution:**
-
-### F-26 [P3] open - A missing case is reported as a missing date of service
-
-**File:** frontend/app/runs/[runId]/page.tsx:334
-**Found:** 2026-12-08 by /audit (scope: full; all lenses)
-**Why it matters:** When the case lookup returns not found, `dos` is undefined and the cited criterion shows "No date of service to select policy", hiding the real problem (the case record is missing).
-**Suggested fix:** Return a not-found view before the date-of-service check when `caseResult.kind === "not_found"`.
-**Resolution:**
-
-### F-27 [P3] open - Some record values render in plain sans, against DESIGN.md's Carbon rule
-
-**File:** frontend/app/runs/[runId]/evidence.tsx:126
-**Found:** 2026-12-08 by /audit (scope: full; all lenses)
-**Why it matters:** DESIGN.md says never to print a record value in plain sans. Field source document and date (evidence.tsx:126-128), the policy version and effective/end dates (evidence.tsx:200-207) and the responsibility group label (page.tsx:285-287) do. A missing cost also reads "None" on the runs list (app/page.tsx:76) but "Not Recorded" on the run page (page.tsx:141).
-**Suggested fix:** Add `className="carbon"` to those `dd` elements and use one placeholder for a missing cost.
-**Resolution:**
-
 ### F-28 [P3] unverified - SDK retries may bill attempts the spend cap did not reserve
 
 **File:** backend/llm.py:61
