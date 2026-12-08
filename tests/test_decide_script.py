@@ -1,4 +1,7 @@
 import json
+import os
+import subprocess
+import sys
 from datetime import datetime, timezone
 
 from backend.decision import Decision
@@ -38,7 +41,7 @@ def test_receipt_before_notice_still_saves_the_paid_run(tmp_path, monkeypatch):
     import scripts.decide as decide_script
     case = decide_script.load_case("DEV-A")
     case["remit"]["remit.documented_receipt_date"].update(documented=True, value="2026-09-01")
-    monkeypatch.setattr(decide_script, "load_case", lambda case_id: case)
+    monkeypatch.setattr(decide_script, "load_case", lambda case_id, **_: case)
     result = Decision(case_id="DEV-A", outcome="decided", action="appeal",
                       criterion_id="L39240.CI.1.c", field_ids=["rec.conservative_care"],
                       prose="The record documents failed conservative care.", reason=None,
@@ -46,3 +49,14 @@ def test_receipt_before_notice_still_saves_the_paid_run(tmp_path, monkeypatch):
     path = save_run(result, "high", NOW, runs_dir=tmp_path)
     review = json.loads(path.read_text(encoding="utf-8"))["review"]
     assert review["deadline"] == {"reversed": ["notice_date", "documented_receipt_date"]}
+
+
+def test_the_script_refuses_a_held_out_case_without_a_call(tmp_path):
+    # Set but empty, so the script's .env cannot supply a key or a cap: even a
+    # regression here could not make a paid call.
+    env = dict(os.environ, ANTHROPIC_API_KEY="", CDH_DAILY_SPEND_CAP_USD="",
+               CDH_CALL_LOG=str(tmp_path / "calls.jsonl"))
+    done = subprocess.run([sys.executable, "scripts/decide.py", "HO-01"], env=env,
+                          capture_output=True, text=True)
+    assert done.returncode == 2 and "not a dev case" in done.stderr
+    assert not (tmp_path / "calls.jsonl").exists()

@@ -23,10 +23,11 @@ from backend.review import build_review  # noqa: E402
 RUNS_DIR = ROOT / "var" / "runs"
 
 
-def save_run(result: dict, effort: str, now: datetime, runs_dir: Path = RUNS_DIR) -> Path:
+def save_run(result: dict, effort: str, now: datetime, runs_dir: Path = RUNS_DIR,
+             split: str = "dev") -> Path:
     call = result["call"] or {}
     run = {**result,
-           "review": build_review(result, load_case(result["case_id"])),
+           "review": build_review(result, load_case(result["case_id"], split=split)),
            "prompt_sha256": hashlib.sha256(PROMPT_PATH.read_bytes()).hexdigest(),
            "effort": effort, "response_model": call.get("response_model"),
            "cost_usd": call.get("cost_usd"), "ts": now.isoformat()}

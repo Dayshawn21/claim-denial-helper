@@ -55,7 +55,7 @@ def _no_decision(case_id: str, reason: str, call: dict | None) -> Decision:
                     field_ids=None, prose=None, reason=NO_DRAFT + reason, call=call)
 
 
-def _policy_gap(ctx: dict) -> str | None:
+def policy_gap(ctx: dict) -> str | None:
     if ctx["date_of_service"] is None:
         return "the date of service is not documented"
     if not ctx["has_lcd"]:
@@ -117,19 +117,22 @@ def parse_decision(text: str | None, ctx: dict) -> tuple[dict | None, str | None
     return data, None
 
 
+def decision_request(ctx: dict) -> dict:
+    """The request the decision call sends; the held-out eval prices it before running."""
+    return {"system": PROMPT_PATH.read_text(encoding="utf-8"),
+            "messages": [{"role": "user", "content": json.dumps(ctx["model_input"], indent=1)}],
+            "max_tokens": MAX_TOKENS,
+            "output_format": {"type": "json_schema", "schema": decision_schema(ctx)}}
+
+
 def decide(case_id: str, *, effort: str = "high", call: Callable[..., CallResult] = call_model,
-           now: datetime | None = None) -> Decision:
-    case = load_case(case_id)
+           now: datetime | None = None, split: str = "dev") -> Decision:
+    case = load_case(case_id, split=split)
     ctx = build_context(case, load_policy(), load_codes())
-    gap = _policy_gap(ctx)
+    gap = policy_gap(ctx)
     if gap:
         return _no_decision(case_id, gap, None)
-    result = call(
-        system=PROMPT_PATH.read_text(encoding="utf-8"),
-        messages=[{"role": "user", "content": json.dumps(ctx["model_input"], indent=1)}],
-        effort=effort, max_tokens=MAX_TOKENS,
-        output_format={"type": "json_schema", "schema": decision_schema(ctx)}, now=now,
-    )
+    result = call(**decision_request(ctx), effort=effort, now=now)
     if result.outcome != "completed":
         return _no_decision(case_id, f"{result.outcome}: {result.reason}", result.log_entry)
     data, problem = parse_decision(result.text, ctx)

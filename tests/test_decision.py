@@ -115,8 +115,8 @@ def test_held_out_case_is_refused_before_any_call():
 
 
 def test_no_lcd_in_effect_makes_no_call(monkeypatch):
-    def early_case(case_id):
-        case = load_case(case_id)
+    def early_case(case_id, **kw):
+        case = load_case(case_id, **kw)
         case["claim"]["claim.date_of_service"]["value"] = "2026-01-15"
         return case
 
@@ -178,7 +178,7 @@ def test_appeal_on_a_valid_lcd_criterion_is_rejected_when_the_remit_has_no_appea
 
 
 def test_decide_gives_no_draft_for_an_appeal_without_appeal_rights(monkeypatch):
-    monkeypatch.setattr(decision, "load_case", lambda cid: _with_ma130(load_case(cid)))
+    monkeypatch.setattr(decision, "load_case", lambda cid, **kw: _with_ma130(load_case(cid, **kw)))
     result = decide("DEV-A", call=FakeCall(text=json.dumps(VALID)))
     assert result["outcome"] == "no_decision"
     assert result["reason"] == (
