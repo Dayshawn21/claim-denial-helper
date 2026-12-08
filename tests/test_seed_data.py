@@ -47,6 +47,10 @@ def test_heldout_size_and_spread():
 @pytest.mark.parametrize("cid", sorted(ALL))
 def test_case_is_well_formed(cid):
     case = ALL[cid]
+    # The loader takes id and split from the contents, so they must match the file.
+    folder = "dev" if cid in DEV else "heldout"
+    assert case["case_id"] == cid, f"{cid}: case_id {case['case_id']!r} does not match file name"
+    assert case["split"] == folder, f"{cid}: split {case['split']!r} but file is in {folder}/"
     assert case["synthetic"] is True
     assert case["patient"]["display_name"].startswith("Synthetic Patient")
     label = case["label"]
