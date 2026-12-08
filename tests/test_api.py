@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import api, db
+from backend.decision import MAX_PROSE_CHARS
 from backend.decision_context import DATA, load_policy
 from backend.decision_context import load_case, policy_in_effect
 from tests.test_db import (SECRET_URL, feature4_run, needs_db, schema_url,  # noqa: F401
@@ -129,10 +130,31 @@ def test_synthetic_correction_rebuilds_to_a_correction_note():
     ({**feature4_run(), "action": "appeal", "criterion_id": ["L39240.CI.1.c"]}, "DEV-B"),
     ({**feature4_run(), "action": ["gather"]}, "DEV-B"),
     ({**feature4_run(), "prose": {"text": "x"}}, "DEV-B"),
+    # F-39: prose over the decision cap is refused before the prose check runs.
+    ({**feature4_run(), "prose": "x" * (MAX_PROSE_CHARS + 1)}, "DEV-B"),
+    ({**feature4_run(), "prose": "one hundred and " * 1000}, "DEV-B"),
 ])
 def test_no_review_when_it_cannot_be_built(doc, case):
     assert api.run_review(doc, load_case(case) if case else None,
                           in_effect(case) if case else [], CODES) == (None, None)
+
+
+def test_rebuild_uses_the_trimmed_prose(monkeypatch):
+    # F-40: a short sentence padded with whitespace passes the cap; the padding must
+    # not reach the prose check on every rebuild.
+    sentence = "The record does not document conservative care."
+    seen = []
+
+    def spy(decision, *args, **kwargs):
+        seen.append(decision["prose"])
+        return real(decision, *args, **kwargs)
+
+    real = api.build_review
+    monkeypatch.setattr(api, "build_review", spy)
+    doc = {**feature4_run(), "prose": " " * 5000 + sentence + "\n" * 5000}
+    review, source = api.run_review(doc, load_case("DEV-B"), in_effect("DEV-B"), CODES)
+    assert seen == [sentence]
+    assert source == "rebuilt" and review["prose"] == sentence
 
 
 def test_rebuild_refuses_a_criterion_not_in_effect_on_the_date_of_service():

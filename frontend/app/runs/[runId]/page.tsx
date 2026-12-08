@@ -170,7 +170,7 @@ function Recommendation({ review }: { review: Review }) {
       <div className="sheet">
         <h2 id="rec" className="verdict">
           <span className="sr-only">Recommendation: </span>
-          {review.action ? (ACTION_LABEL[review.action] ?? review.action) : "No decision"}
+          {chosen ? ACTION_LABEL[chosen] : review.action || "No decision"}
         </h2>
         <ol className="copies" aria-label="Possible actions">
           {ACTIONS.map((a) => (
@@ -282,9 +282,9 @@ function Responsibility({ result }: { result: Result<CaseResponse> }) {
           <dt>Group code</dt>
           <dd className="carbon">{r.group_code}</dd>
           <dt>Group label</dt>
-          <dd>{r.group_label}</dd>
+          <dd className="carbon">{r.group_label}</dd>
           <dt>Responsibility</dt>
-          <dd>{r.responsibility}</dd>
+          <dd className="carbon">{r.responsibility}</dd>
         </dl>
       )}
       <p className="muted small">{r.note}</p>
@@ -332,6 +332,7 @@ async function criterionView(
 ): Promise<CriterionView> {
   if (run.code_rule) return { kind: "code_rule", rule: run.code_rule };
   if (caseResult.kind === "unavailable") return { kind: "policy_unavailable" };
+  if (caseResult.kind === "not_found") return { kind: "case_not_found" };
   const dos = caseResult.kind === "ok" ? findField(caseResult.data.case, "claim.date_of_service") : undefined;
   if (!dos || !dos.documented || typeof dos.value !== "string" || !dos.value) {
     return { kind: "no_date_of_service" };

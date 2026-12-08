@@ -7,6 +7,7 @@ import type { CaseField, CodeRule, PolicyChunk } from "@/lib/api";
 
 export type CriterionView =
   | { kind: "code_rule"; rule: CodeRule }
+  | { kind: "case_not_found" }
   | { kind: "no_date_of_service" }
   | { kind: "policy_unavailable" }
   | { kind: "not_in_policy"; dateOfService: string }
@@ -65,6 +66,8 @@ function criterionCaption(view: CriterionView): Caption {
       return { caption: `${view.rule.code_type} ${view.rule.code}`, present: true };
     case "not_in_policy":
       return { caption: "Not in the policy in effect", present: false };
+    case "case_not_found":
+      return { caption: "Case record not found", present: false };
     case "no_date_of_service":
       return { caption: "No date of service to select policy", present: false };
     case "policy_unavailable":
@@ -116,27 +119,31 @@ function FieldDetail({ id, view }: { id: string; view: FieldView }) {
       {field.documented && (
         <>
           <dt>Value</dt>
-          <dd className="value carbon">
+          <dd className="value">
             <Value value={field.value} />
           </dd>
         </>
       )}
       <dt>Source</dt>
       <dd>
-        {source && (source.document || source.date)
-          ? [source.document, source.date].filter(Boolean).join(", ")
-          : "No source recorded"}
+        <Recorded
+          value={source ? [source.document, source.date].filter(Boolean).join(", ") : null}
+          missing="No source recorded"
+        />
       </dd>
     </dl>
   );
 }
 
+// Stored scalars print in carbon; an empty value's placeholder is UI copy, so it stays muted sans.
 function Value({ value }: { value: unknown }): ReactNode {
-  if (value === null || value === undefined) return "none";
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (value === null || value === undefined) return <span className="muted">None</span>;
+  if (typeof value === "string") return <span className="carbon">{value}</span>;
+  if (typeof value === "number" || typeof value === "boolean") {
+    return <span className="carbon">{String(value)}</span>;
+  }
   if (Array.isArray(value)) {
-    if (value.length === 0) return "none";
+    if (value.length === 0) return <span className="muted">None</span>;
     return (
       <ul>
         {value.map((item, i) => (
@@ -158,7 +165,12 @@ function Value({ value }: { value: unknown }): ReactNode {
       </dl>
     );
   }
-  return String(value);
+  return <span className="carbon">{String(value)}</span>;
+}
+
+// A record value prints in carbon; its placeholder is UI copy, so it stays muted sans.
+function Recorded({ value, missing }: { value: string | null | undefined; missing: string }) {
+  return value ? <span className="carbon">{value}</span> : <span className="muted">{missing}</span>;
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -182,6 +194,8 @@ function CriterionDetail({ view }: { view: CriterionView }) {
           <p className="muted">Project paraphrase, not official X12 text.</p>
         </>
       );
+    case "case_not_found":
+      return <p>The case record for this run was not found, so policy evidence cannot be selected.</p>;
     case "no_date_of_service":
       return <p>Date of service is missing, so policy evidence cannot be selected.</p>;
     case "policy_unavailable":
@@ -197,12 +211,22 @@ function CriterionDetail({ view }: { view: CriterionView }) {
         <>
           <p className="detail-title">{c.title ?? c.document_id}</p>
           <dl className="meta">
-            <Row label="Document">{c.document_id}</Row>
-            <Row label="Version">{c.version || "not recorded"}</Row>
+            <Row label="Document">
+              <Recorded value={c.document_id} missing="not recorded" />
+            </Row>
+            <Row label="Version">
+              <Recorded value={c.version} missing="not recorded" />
+            </Row>
             <Row label="Contractor">{c.contractor ?? "not recorded"}</Row>
-            <Row label="Jurisdiction">{c.jurisdiction ?? "not recorded"}</Row>
-            <Row label="Effective">{c.effective_date ?? "not recorded"}</Row>
-            <Row label="Ends">{c.end_date ?? "no end date"}</Row>
+            <Row label="Jurisdiction">
+              <Recorded value={c.jurisdiction} missing="not recorded" />
+            </Row>
+            <Row label="Effective">
+              <Recorded value={c.effective_date} missing="not recorded" />
+            </Row>
+            <Row label="Ends">
+              <Recorded value={c.end_date} missing="no end date" />
+            </Row>
             <Row label="Section">{c.section ?? "not recorded"}</Row>
             <Row label="Summary">{c.summary ?? "not recorded"}</Row>
           </dl>

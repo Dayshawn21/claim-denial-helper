@@ -15,6 +15,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path
 from fastapi.responses import JSONResponse
 
 from backend import db
+from backend.decision import MAX_PROSE_CHARS
 from backend.responsibility import responsibility
 from backend.review import build_review
 
@@ -76,7 +77,12 @@ def run_review(doc: dict, case: dict | None, policy: list[dict],
     # A run file is imported as is, so its text fields can hold any JSON type.
     if any(not (doc[k] is None or isinstance(doc[k], str)) for k in TEXT_DECISION_KEYS):
         return None, None
-    decision = {k: doc[k] for k in DECISION_KEYS} | {"call": doc.get("call")}
+    # F-39, F-40: the same trimmed prose and length cap as a fresh decision, so a
+    # hand-made run file cannot make the prose check slow on every request.
+    prose = doc["prose"].strip() if doc["prose"] is not None else None
+    if prose is not None and len(prose) > MAX_PROSE_CHARS:
+        return None, None
+    decision = {k: doc[k] for k in DECISION_KEYS} | {"prose": prose, "call": doc.get("call")}
     try:
         return build_review(decision, case, policy=policy, codes=codes or {}), "rebuilt"
     except (KeyError, ValueError, TypeError):
