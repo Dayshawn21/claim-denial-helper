@@ -6,7 +6,8 @@ description: Make a narrated visual walkthrough of a finished feature or fix - a
 # narrate - a narrated walkthrough of one feature
 
 The user learns best by watching and listening. After a feature or fix lands,
-turn it into a narrated page: an intro, 3 to 5 pieces, and a wrap-up. Each piece
+turn it into a narrated page: an intro, as many pieces as the feature needs
+(usually 3 to 7), and a wrap-up. Each piece
 has a diagram of the real code and 6 to 10 spoken lines. While a line is read,
 the part of the diagram it names lights up. Playback pauses after each piece so
 the user can ask questions.
@@ -16,6 +17,17 @@ data while narrating. Never make a paid model call (`scripts/decide.py`,
 `scripts/repeat.py`, `scripts/smoke_call.py`) to get material.
 
 ## 1. Find the feature and what it touched
+
+**One walkthrough per feature.** A fix never gets a page of its own. Fold it into
+the walkthrough of the feature it belongs to: the feature whose covered files
+(in `var/walkthroughs/manifest.json`) it touches most, or the one the fix's spec
+names. Add a `Piece N: Fixes since ...` scene before the wrap-up (or extend the
+one already there) that tells the bug story in plain lines: what went wrong with
+a concrete example, why, how it was fixed, and the test that pins it. Then make
+sure the earlier pieces describe the fixed behavior, consider a "tell me about a
+bug you fixed" interview question, and rebuild that feature's page with the
+fix's files added to `--covers`. Edit the saved
+`var/walkthroughs/feature-NN.scenes.js` in place.
 
 - Argument given (`4`, `Feature 4`, a name): match it to the numbered list in
   `blueprint/context/project-overview.md`. No argument: use the work item
@@ -103,16 +115,26 @@ lasting source for later edits, since the scratchpad is temporary), and records
 the covered files with a SHA-256 each in `var/walkthroughs/manifest.json`.
 `var/` is git-ignored, so all of it stays out of commits.
 
-Then publish the page as an artifact with `publish_files`, titled
-`Feature 4 Narrated` with icon `play`. First look for an existing one with
-`list_artifacts` (query `Feature 4 Narrated`): if it exists, republish it in
-place with its slug and version so the link stays the same. Read the artifacts
-guide's pages topic first if this session hasn't. If artifact tools aren't
-available, give the local file path instead.
+Then fold it into the one combined page the user watches, rather than
+publishing a separate artifact for each walkthrough:
+
+```
+.venv/Scripts/python .claude/skills/narrate/combine.py
+```
+
+It writes `var/walkthroughs/all.html`: every feature walkthrough in the manifest
+behind one dropdown, in feature order. Republish that file in place to the artifact
+titled `Claim Denial Helper Walkthroughs` (find its slug and version with
+`list_artifacts`, query `Claim Denial Helper Walkthroughs`, and call
+`list_files` on it first) so the link stays the same. A walkthrough opens
+directly at `#<name>`, such as `#feature-04`. Create the artifact with icon
+`play` only if it does not exist. Read the artifacts guide's pages topic first
+if this session hasn't. If artifact tools aren't available, give the local path
+of `all.html` instead.
 
 ## 6. Report
 
-In a few lines: the link (or path), the pieces covered, the hands-on change,
+In a few lines: the combined page's link with `#<name>` (or the path), the pieces covered, the hands-on change,
 and what was verified (tests run, values checked by running code). Say plainly
 that you could not play the audio yourself, unless you did. Offer to take
 questions on any piece.
@@ -141,7 +163,7 @@ one listed:
 4. Re-verify every changed number by running the code (step 2's rule), edit the
    saved scenes file in place, and rebuild with the same `--out` and `--covers`
    (add or drop covered files if the feature's files changed).
-5. Republish in place (step 5), then report which pages changed and why in one line each.
+5. Rerun `combine.py` and republish the combined page in place (step 5), then report which walkthroughs changed and why in one line each.
 
 If a change only touched formatting and no claim on the page became untrue,
 rebuild without edits so the manifest records the new fingerprints, and say so.

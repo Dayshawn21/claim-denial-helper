@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claim Denial Helper Walkthroughs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* One page for every narrated walkthrough (narrate skill, combine.py).
+   A bar to pick the walkthrough; the chosen page runs unchanged below it. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0b0b);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#5a5a5a,#a8a8a8);--line:light-dark(#dcdcdc,#333);--field:light-dark(#b8f5d0,#123524);--acc:light-dark(#127a4b,#b8f5d0)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 18px;background:var(--field);border-bottom:1px solid var(--line)}
+h1{margin:0;font:700 17px/1.2 "Space Grotesk",system-ui,sans-serif;letter-spacing:-.01em}
+label{font-weight:600;font-size:14px}
+select,button{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+select{min-width:min(420px,100%);max-width:100%}
+button:hover,select:hover{border-color:var(--acc)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.count{color:var(--mute);font-size:13px;margin-left:auto}
+iframe{flex:1;width:100%;border:0;display:block;background:var(--bg)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Claim Denial Helper walkthroughs</h1>
+  <div class="pick">
+    <label for="pick">Walkthrough</label>
+    <button id="prev" type="button" aria-label="Previous walkthrough">‹</button>
+    <select id="pick">/*OPTIONS*/</select>
+    <button id="next" type="button" aria-label="Next walkthrough">›</button>
+  </div>
+  <span class="count" id="count"></span>
+</header>
+<iframe id="view" title="Narrated walkthrough"></iframe>
+<script>
+{
+const P=/*PAGES*/;
+const pick=document.getElementById("pick"),view=document.getElementById("view"),count=document.getElementById("count");
+const keys=[...pick.options].map(o=>o.value);
+function stopSpeech(){try{view.contentWindow&&view.contentWindow.speechSynthesis&&view.contentWindow.speechSynthesis.cancel()}catch(e){}}
+function show(k){
+  if(!(k in P))k="__FIRST__";
+  stopSpeech();
+  pick.value=k;
+  view.srcdoc=P[k];
+  const o=pick.selectedOptions[0];
+  view.title=(o.parentNode.label||"")+" - "+o.textContent;
+  count.textContent=(keys.indexOf(k)+1)+" of __COUNT__";
+  try{localStorage.setItem("narrate-combined",k)}catch(e){}
+  if(location.hash.slice(1)!==k)history.replaceState(null,"","#"+k);
+}
+function step(d){const i=keys.indexOf(pick.value);show(keys[(i+d+keys.length)%keys.length])}
+pick.addEventListener("change",()=>show(pick.value));
+document.getElementById("prev").addEventListener("click",()=>step(-1));
+document.getElementById("next").addEventListener("click",()=>step(1));
+window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(k&&k!==pick.value)show(k)});
+let start=location.hash.slice(1);
+if(!(start in P)){try{start=localStorage.getItem("narrate-combined")||""}catch(e){start=""}}
+show(start);
+}
+</script>
+</body>
+</html>

@@ -65,6 +65,30 @@
         ],
         "createdAt": "2026-12-07T22:31:09.957Z",
         "reason": "agent decided: decision-round sketch predating DESIGN.md, not shipped"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "space grotesk",
+        "createdAt": "2026-12-08T21:03:34.748Z",
+        "reason": "Claude: combined page reuses the narrate template's existing type (template.html already uses Space Grotesk + Inter)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "createdAt": "2026-12-08T21:03:34.954Z",
+        "reason": "Claude: combined page reuses the narrate template's existing type (template.html already uses Space Grotesk + Inter)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "grotesk\",system-ui,sans-serif",
+        "createdAt": "2026-12-08T21:03:35.349Z",
+        "reason": "Claude: combined page reuses the narrate template's existing type (template.html already uses Space Grotesk + Inter)"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-08T21:05:25.049Z",
+        "reason": "Claude: combined page reuses the narrate template's existing type (template.html already uses Inter + Space Grotesk)"
       }
     ]
   }
