@@ -7,13 +7,13 @@
 > finding is `open` or `fixed`, then archives resolved findings with the work
 > and resets this file.
 
-### F-04 [P3] open - Unattributed fallback iterations are priced at the serving model's rate
+### F-04 [P3] fixed - Unattributed fallback iterations are priced at the serving model's rate
 
 **File:** backend/pricing.py:44
 **Found:** 2026-12-04 by /audit (scope: current; lens: quality; independent review)
 **Why it matters:** `cost_usd` prices an iteration with no `model` at `response.model`. In a fallback-served response, `response.model` is the fallback model, while the SDK documents that the declined requested-model hop is a `message` entry (whose `model` is optional). That hop would be charged at the fallback's rate. Not reachable today because only `claude-opus-5-5` is priced, so any fallback model yields `None` and the day fails closed; it becomes a silent mis-costing as soon as a second model is added to `PRICES`.
 **Suggested fix:** Pass the requested model (`MODEL`) as the default for iterations that do not name a model, keeping `response.model` only for the iteration-less case, and adjust `test_iterations_summed_per_model`. No current requirement is lost.
-**Resolution:** Re-examined 2026-12-08 by /audit: since F-16 the request sends no fallbacks, so no fallback-served response is expected and this path is unreachable while that holds. Left open: the pricing code still has the defect if fallbacks or a second priced model return.
+**Resolution:** Re-examined 2026-12-08 by /audit: since F-16 the request sends no fallbacks, so no fallback-served response is expected and this path is unreachable while that holds. Left open: the pricing code still has the defect if fallbacks or a second priced model return. Fixed 2026-12-08: `cost_usd` takes a keyword `requested_model` (passed `MODEL` from `backend/llm.py`); `response.model` is used only when usage has no iterations. An iteration that names no model is priced at `requested_model` only when the response has no `fallback_message` entry. In a fallback-served response the SDK lets both the declined requested-model hop and the fallback's earlier tool-loop hops be unnamed `message` entries, so such a hop cannot be attributed and the cost is None (fail closed, as for unpriced models; the spend cap then blocks the day). Tests: `test_unattributed_iteration_priced_at_requested_model`, `test_unattributed_iteration_in_fallback_response_is_none` (failed before the change), `test_named_iterations_in_fallback_response_priced_per_model`, `test_unattributed_iteration_without_requested_model_is_none`.
 
 ### F-22 [P3] open - A wrongly cased case id passes the dev-case check on Windows
 

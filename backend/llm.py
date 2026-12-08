@@ -112,7 +112,7 @@ def _response_fields(response: Any) -> dict:
         "output_tokens": usage.output_tokens,
         "cache_creation_input_tokens": getattr(usage, "cache_creation_input_tokens", None),
         "cache_read_input_tokens": getattr(usage, "cache_read_input_tokens", None),
-        "cost_usd": cost_usd(response.model, usage),
+        "cost_usd": cost_usd(response.model, usage, requested_model=MODEL),
         "request_id": getattr(response, "_request_id", None),
     }
 
