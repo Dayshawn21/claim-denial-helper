@@ -23,13 +23,13 @@
 **Suggested fix:** Add the functional-improvement alternative to the summary only; keep `text` verbatim. Display-only, so dev-pair runs are unaffected.
 **Resolution:**
 
-### F-22 [P3] open - A wrongly cased case id passes the dev-case check on Windows
+### F-22 [P3] fixed - A wrongly cased case id passes the dev-case check on Windows
 
 **File:** backend/decision_context.py:27
 **Found:** 2026-12-08 by /audit (scope: full; all lenses)
 **Why it matters:** `load_case("dev-a")` succeeds on Windows because the filesystem ignores case and `_CASE_ID` allows lowercase, so `scripts/decide.py dev-a` would make the paid call and save the run as `dev-a-<ts>.json` with `case_id` "dev-a". After `load_db`, that run is not listed under DEV-A and `/runs/{id}` finds no case, so it shows no review. Held-out protection is unaffected.
 **Suggested fix:** In `load_case`, also raise when `case.get("case_id") != case_id`, and add a test that `load_case("dev-a")` raises `ValueError`.
-**Resolution:**
+**Resolution:** Fixed 2026-12-08: `load_case` now raises `ValueError` unless the file's `case_id` equals the requested id exactly, so `dev-a` is refused before any model call; `test_only_dev_cases_load` covers `dev-a`.
 
 ### F-23 [P3] open - Seed-data tests do not tie a case's id and split to its file
 

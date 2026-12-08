@@ -115,7 +115,7 @@ def test_no_lcd_before_its_effective_date():
     assert not ctx["has_lcd"]
 
 
-@pytest.mark.parametrize("case_id", ["HO-01", "../heldout/HO-01", "NOPE"])
+@pytest.mark.parametrize("case_id", ["HO-01", "../heldout/HO-01", "NOPE", "dev-a"])
 def test_only_dev_cases_load(case_id):
     with pytest.raises(ValueError):
         load_case(case_id)

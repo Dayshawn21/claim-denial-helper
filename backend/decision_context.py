@@ -28,6 +28,9 @@ def load_case(case_id: str) -> dict:
     if not _CASE_ID.fullmatch(case_id) or not path.exists():
         raise ValueError(f"{case_id!r} is not a dev case; only data/cases/dev/ can be run.")
     case = _read(path)
+    if case.get("case_id") != case_id:
+        # Windows matches file names case-insensitively; require the exact id.
+        raise ValueError(f"{case_id!r} is not a dev case id; ids are case-sensitive.")
     if case.get("split") != "dev":
         raise ValueError(f"{case_id!r} is not in the dev split.")
     return case
