@@ -31,13 +31,13 @@
 **Suggested fix:** In the case well-formedness test, assert `case["case_id"]` equals the file stem and `case["split"]` equals the parent folder (`dev` or `heldout`).
 **Resolution:**
 
-### F-24 [P3] open - `spent_today` is unused outside its tests
+### F-24 [P3] fixed - `spent_today` is unused outside its tests
 
 **File:** backend/call_log.py:111
 **Found:** 2026-12-08 by /audit (scope: full; all lenses)
 **Why it matters:** Only tests/test_call_log.py calls `spent_today`; `check_cap` repeats the same sum over today's entries, so the two can drift.
 **Suggested fix:** Have `check_cap` sum through one helper (pass it the `today` list) or delete `spent_today` and move its tests to `check_cap`. No current requirement is lost.
-**Resolution:**
+**Resolution:** Fixed 2026-12-08: deleted `spent_today`, so `check_cap` holds the only sum of today's spend. Its tests now go through `check_cap` (empty log, other UTC days ignored, several entries summed with an unpriced failed call counted as $0), checking the spend the refusal reports.
 
 ### F-28 [P3] unverified - SDK retries may bill attempts the spend cap did not reserve
 

@@ -108,10 +108,6 @@ def _utc_day(now: datetime) -> str:
     return now.astimezone(timezone.utc).date().isoformat()
 
 
-def spent_today(now: datetime, path: Path | None = None) -> float:
-    return sum(e.get("cost_usd") or 0.0 for e in _entries_on(_utc_day(now), log_path(path)))
-
-
 def read_cap() -> float | None:
     raw = os.environ.get(CAP_ENV, "").strip()
     try:
