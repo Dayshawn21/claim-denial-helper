@@ -39,9 +39,26 @@ _MONTH_RE = "|".join([*_MONTHS, *(m[:3] for m in _MONTHS)])
 
 _ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _US = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")
-_LONG = re.compile(rf"\b({_MONTH_RE})\.? (\d{{1,2}}),? (\d{{4}})\b", re.IGNORECASE)
+_LONG = re.compile(rf"\b({_MONTH_RE})\.? (\d{{1,2}})(?:st|nd|rd|th)?\b(?:,? (\d{{4}})\b)?",
+                   re.IGNORECASE)
+# "8/1" with no year: read after _US, so "8/1/2026" stays one date. Stored ratios such
+# as "NRS 8/10" read the same way on both sides, so a restated ratio still matches.
+_MONTH_DAY = re.compile(r"\b(\d{1,2})/(\d{1,2})\b(?!/\d)")
 _DURATION = re.compile(
     rf"\b({_QUANTITY}|\d+|an?)(?:\s*\((\d+)\))?[\s-]+(minute|hour|day|week|month|year)s?\b",
+    re.IGNORECASE)
+# An inexact duration ("half a month", "six weeks and a half", "a few days", "1.5
+# months", "a fortnight") is read whole, before _DURATION, and becomes one token that
+# passes only when a cited stored value says the same thing. Flat alternations only,
+# so a long input cannot make it backtrack (see _DURATION).
+_UNIT = r"(?:minute|hour|day|week|month|year)s?\b"
+_ONE_WORD = rf"(?:(?:{_alt(_TENS)})[\s-]+)?(?:{_alt([*NUMBER_WORDS, *_TENS])})\b"
+_VAGUE_DURATION = re.compile(
+    rf"\b(?:(?:{_ONE_WORD}|\d+)\s+and\s+)?(?:an?\s+)?(?:half|quarter)(?:\s+an?)?[\s-]+{_UNIT}"
+    rf"|\b(?:{_ONE_WORD}|\d+|an?)[\s-]+{_UNIT}\s+and\s+an?\s+(?:half|quarter)\b"
+    rf"|\b(?:an?\s+)?(?:couple(?:\s+of)?|dozen|several|few|many|multiple|some)[\s-]+{_UNIT}"
+    rf"|(?<![\d.])\d+\.\d+[\s-]+{_UNIT}"
+    r"|\b(?:an?\s+)?fortnights?\b",
     re.IGNORECASE)
 # "twice a day" is a frequency, not a duration of one day.
 _FREQUENCY_BEFORE = re.compile(r"\b(?:once|twice|thrice|times)\s+$", re.IGNORECASE)
@@ -65,8 +82,11 @@ class CheckResult(TypedDict):
     mismatches: list[Mismatch]
 
 
-def _date(y: str, m: int | str, d: str) -> str | None:
+def _date(y: str | None, m: int | str, d: str) -> str | None:
+    """ISO date, or "--MM-DD" (ISO 8601 with no year) when the text gives no year."""
     try:
+        if y is None:
+            return "--" + date(2000, int(m), int(d)).isoformat()[5:]  # 2000 allows 2/29
         return date(int(y), int(m), int(d)).isoformat()
     except ValueError:
         return None
@@ -132,6 +152,9 @@ def extract(text: str) -> list[tuple[Token, str]]:
     text = _sub(_US, text, found, lambda m: _tok("date", _date(m[3], m[1], m[2])))
     text = _sub(_LONG, text, found, lambda m: _tok(
         "date", _date(m[3], _month(m[1]), m[2])))
+    text = _sub(_MONTH_DAY, text, found, lambda m: _tok("date", _date(None, m[1], m[2])))
+    text = _sub(_VAGUE_DURATION, text, found, lambda m: (
+        "duration", ("inexact", " ".join(m[0].lower().split()))))
     text = _durations(text, found)
     for part in _CODE.findall(text):
         found += [(("code", p.upper()), p) for p in part.split("-") if p]
@@ -169,11 +192,33 @@ def allowed_values(case: dict, criterion: dict | None, field_ids: list[str]) -> 
     if criterion:
         texts += [criterion[k] for k in ("criterion_id", "document_id", "version", "section",
                                          "summary", "text")]
-    return {tok for t in texts for tok, _ in extract(t)}
+    allowed: set[Token] = set()
+    for t in texts:
+        for tok, written in extract(t):
+            # A cited slash pair such as "NRS 8/10" is usually a ratio, so it is kept as
+            # a ratio, never as an allowed date: otherwise "August 10" would pass.
+            pair = _slash_pair(written)
+            allowed.add(("ratio", pair) if pair else tok)
+    # A cited full date also permits its month and day written without the year.
+    allowed |= {("date", "--" + v[5:]) for k, v in allowed if k == "date" and len(v) == 10}
+    # A cited ratio such as "8/10" also permits "8 out of 10".
+    allowed |= {("number", Decimal(n)) for t in texts for m in _MONTH_DAY.finditer(t)
+                for n in m.groups()}
+    return allowed
+
+
+def _slash_pair(written: str) -> tuple[int, int] | None:
+    m = _MONTH_DAY.fullmatch(written)
+    return (int(m[1]), int(m[2])) if m else None
+
+
+def _allowed(tok: Token, written: str, allowed: set[Token]) -> bool:
+    # A prose slash pair also passes when the same pair is cited ("8/10" restated).
+    return tok in allowed or ("ratio", _slash_pair(written)) in allowed
 
 
 def check(texts: dict[str, str], allowed: set[Token]) -> CheckResult:
     mismatches = [Mismatch(where=where, kind=tok[0], text=written)
                   for where, text in texts.items()
-                  for tok, written in extract(text or "") if tok not in allowed]
+                  for tok, written in extract(text or "") if not _allowed(tok, written, allowed)]
     return CheckResult(passed=not mismatches, mismatches=mismatches)

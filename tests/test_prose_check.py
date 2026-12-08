@@ -149,6 +149,85 @@ def test_unsupported_written_quantity_is_blocked():
     assert result["mismatches"] == [{"where": "prose", "kind": "number", "text": "one hundred"}]
 
 
+F18_ALLOWED = allowed_values(DEV_A, CRIT, [
+    "rec.conservative_care", "rec.pain.onset_date", "claim.date_of_service",
+    "rec.pain.baseline_scale"])
+
+
+@pytest.mark.parametrize("text, written", [
+    ("Pain began on June 8.", "June 8"), ("Pain started 8/1.", "8/1")])
+def test_a_date_without_a_year_must_be_cited(text, written):
+    result = check({"prose": text}, F18_ALLOWED)
+    assert result["mismatches"] == [{"where": "prose", "kind": "date", "text": written}]
+
+
+@pytest.mark.parametrize("text", ["June 15", "Jun 15th", "Jun. 15", "6/15"])
+def test_a_cited_date_passes_without_its_year(text):
+    assert extract(text)[0][0] == ("date", "--06-15")
+    assert check({"prose": f"Pain began on {text}."}, F18_ALLOWED)["passed"]
+
+
+@pytest.mark.parametrize("text", ["NRS 8/10 at discharge", "8 out of 10 at discharge"])
+def test_a_cited_ratio_passes_in_either_form(text):
+    assert check({"prose": f"Pain was {text}."}, A_ALLOWED)["passed"]
+
+
+def test_a_full_slash_date_is_still_one_date():
+    assert extract("8/1/2026") == [(("date", "2026-08-01"), "8/1/2026")]
+
+
+def test_an_invalid_month_day_is_not_a_date():
+    assert [tok[0] for tok, _ in extract("2/30")] == ["number", "number"]
+
+
 def test_written_quantity_matches_a_stored_number():
     assert check({"prose": "Billed six hundred fifty dollars."},
                  allowed_values(DEV_A, None, ["claim.lines"]))["passed"]
+
+
+@pytest.mark.parametrize("phrase", [
+    "one and a half months", "half a month", "six weeks and a half", "a fortnight",
+    "a few weeks", "several months", "a couple of weeks", "1.5 months"])
+def test_an_inexact_duration_must_be_cited(phrase):
+    result = check({"prose": f"Physical therapy lasted {phrase}."}, F18_ALLOWED)
+    assert result["mismatches"] == [{"where": "prose", "kind": "duration", "text": phrase}]
+
+
+def test_a_trailing_fraction_is_one_inexact_duration():
+    assert extract("six weeks and a half") == [
+        (("duration", ("inexact", "six weeks and a half")), "six weeks and a half")]
+
+
+@pytest.mark.parametrize("text", [
+    "twice a day", "a day-to-day basis", "a month-long course",
+    "the first quarter of the year", "half of the visits", "a few of the sessions"])
+def test_ordinary_phrases_are_not_inexact_durations(text):
+    assert not [tok for tok, _ in extract(text) if tok[0] == "duration"
+                and tok[1][0] == "inexact"]
+
+
+def test_a_cited_inexact_duration_passes():
+    crit = {**CRIT, "summary": "Pain has lasted several months."}
+    assert check({"prose": "Pain lasted several months."},
+                 allowed_values(DEV_A, crit, []))["passed"]
+
+
+@pytest.mark.parametrize("text, written", [
+    ("Pain began August 10.", "August 10"), ("Pain began on Aug 10th.", "Aug 10th")])
+def test_a_cited_ratio_does_not_allow_a_matching_date(text, written):
+    # F-18 repair: the cited "NRS 8/10 at discharge" is a ratio, not a cited August 10.
+    result = check({"prose": text}, F18_ALLOWED)
+    assert result["mismatches"] == [{"where": "prose", "kind": "date", "text": written}]
+
+
+def test_a_cited_strength_ratio_does_not_allow_april_5():
+    allowed = allowed_values(DEV_A, CRIT, ["rec.exam.findings"])
+    assert check({"prose": "Strength was 4/5."}, allowed)["passed"]
+    result = check({"prose": "Seen on April 5."}, allowed)
+    assert result["mismatches"] == [{"where": "prose", "kind": "date", "text": "April 5"}]
+
+
+@pytest.mark.parametrize("text", ["NRS 8/10 at discharge", "8 out of 10 at discharge",
+                                  "June 15", "6/15"])
+def test_ratios_and_cited_dates_still_pass_on_the_f18_citation(text):
+    assert check({"prose": f"Noted {text}."}, F18_ALLOWED)["passed"]
