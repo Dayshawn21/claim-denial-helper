@@ -17,6 +17,9 @@ APPEAL_NEEDS_CRITERION = "an appeal must cite a policy criterion"
 APPEAL_ON_CODE_RULE = "an appeal cannot rest on a code rule"
 APPEAL_WITHOUT_RIGHTS = "the remittance says the claim has no appeal rights ({codes})"
 MAX_TOKENS = 16000
+# The prompt asks for two to four sentences. Longer prose is refused before the prose
+# check runs, whose duration pattern slows down on a long run of number words.
+MAX_PROSE_CHARS = 1500
 _KEYS = {"action", "criterion_id", "field_ids", "prose"}
 
 
@@ -109,6 +112,8 @@ def parse_decision(text: str | None, ctx: dict) -> tuple[dict | None, str | None
         return None, f"unknown field ids {unknown}"
     if not isinstance(data["prose"], str) or not data["prose"].strip():
         return None, "the prose was empty"
+    if len(data["prose"].strip()) > MAX_PROSE_CHARS:
+        return None, f"the prose was longer than {MAX_PROSE_CHARS} characters"
     return data, None
 
 
