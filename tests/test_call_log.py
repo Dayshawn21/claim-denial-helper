@@ -106,3 +106,11 @@ def test_relative_env_log_path_resolves_against_root(tmp_path, monkeypatch):
 def test_unpriced_model_cannot_be_checked(log):
     reason = call_log.check_cap(NOW, "claude-unknown", 1_000, log)
     assert reason and "No price" in reason
+
+
+def test_input_bytes_count_toward_the_worst_case(log, monkeypatch):
+    # F-09: output alone ($0.32) fits a $0.35 cap; with a DEV-A-sized request it does not.
+    monkeypatch.setenv(call_log.CAP_ENV, "0.35")
+    assert call_log.check_cap(NOW, MODEL, 16_000, log) is None
+    reason = call_log.check_cap(NOW, MODEL, 16_000, log, input_bytes=16_529)
+    assert reason and "could cost up to $0.3861" in reason

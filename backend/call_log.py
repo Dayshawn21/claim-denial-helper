@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from backend.env import PROJECT_ROOT
-from backend.pricing import max_output_cost
+from backend.pricing import max_call_cost
 
 DEFAULT_LOG_PATH = PROJECT_ROOT / "var" / "model_calls.jsonl"
 CAP_ENV = "CDH_DAILY_SPEND_CAP_USD"
@@ -120,8 +120,12 @@ def read_cap() -> float | None:
     return cap if cap > 0 else None
 
 
-def check_cap(now: datetime, model: str, max_tokens: int, path: Path | None = None) -> str | None:
-    """Return None when the call may proceed, else the reason it may not."""
+def check_cap(now: datetime, model: str, max_tokens: int, path: Path | None = None,
+              *, input_bytes: int = 0) -> str | None:
+    """Return None when the call may proceed, else the reason it may not.
+
+    The worst case prices `input_bytes` (the request's UTF-8 size) as input tokens
+    and `max_tokens` as output tokens."""
     cap = read_cap()
     if cap is None:
         return f"{CAP_ENV} is not set to a positive number; live calls are disabled."
@@ -132,7 +136,7 @@ def check_cap(now: datetime, model: str, max_tokens: int, path: Path | None = No
         return f"Call log {p} is unreadable at {e}; live calls are disabled until it is repaired."
     if any(e.get("cost_usd") is None and e.get("response_model") for e in today):
         return "A call today has an unknown cost; live calls are disabled until it is priced."
-    worst_case = max_output_cost(model, max_tokens)
+    worst_case = max_call_cost(model, input_bytes, max_tokens)
     if worst_case is None:
         return f"No price for {model}; cannot check the spend cap."
     spent = sum(e.get("cost_usd") or 0.0 for e in today)

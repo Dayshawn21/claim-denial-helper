@@ -41,7 +41,7 @@ Required tests:
 - Facts are rendered by code. The model returns a decision, plus the ids of the policy criterion and the case-record fields it relies on, plus short connecting prose. Application code renders every factual sentence from the stored values for those ids.
 - Deterministic check on the prose: any number, date or duration in the model's prose must appear among the cited stored values. Otherwise the draft is blocked.
 - Edits are re-checked at approval and export. Regression test: changing "six weeks" to "six months" in a fact sentence blocks approval and shows the mismatch.
-- Refusals: check stop_reason before reading content. Enable the server-side fallback (server-side-fallback-2026-07-01 beta, fallbacks: "default"). If no usable draft comes back, record an explicit outcome ("No draft generated: <reason>") instead of pretending.
+- Refusals: check stop_reason before reading content. Do not send server-side fallbacks: each fallback attempt is billed, and `fallbacks: "default"` is a server-defined chain the daily spend cap cannot bound (changed 2026-12-08, finding F-16). If no usable draft comes back, record an explicit outcome ("No draft generated: <reason>") instead of pretending.
 - Logging: on every call, from the very first live call, log response.model (the model that actually answered), effort, whether fallback was used, input/output tokens, and cost. Add a simple daily spend cap before any live generation is exposed anywhere.
 - Repeatability check: 5 runs of each paired case must agree on the decision.
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,7 +15,6 @@ from backend.pricing import cost_usd
 
 MODEL = "claude-opus-5-5"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-FALLBACK_BETA = "server-side-fallback-2026-07-01"
 _COMPLETED_STOPS = ("end_turn", "stop_sequence")
 _MISSING_CREDENTIALS = "Could not resolve authentication method"
 
@@ -49,7 +49,8 @@ def _call(entry: dict, system: str, messages: list[dict], effort: str, max_token
           output_format: dict | None, client: Any, now: datetime,
           log_path: Path | None) -> CallResult:
     """Cap check, request and log write; the caller holds the log's lock."""
-    blocked = call_log.check_cap(now, MODEL, max_tokens, log_path)
+    blocked = call_log.check_cap(now, MODEL, max_tokens, log_path,
+                                 input_bytes=_request_bytes(system, messages, output_format))
     if blocked:
         return _finish(entry, "blocked_by_cap", None, blocked, log_path)
 
@@ -58,10 +59,11 @@ def _call(entry: dict, system: str, messages: list[dict], effort: str, max_token
         output_config["format"] = output_format
     try:
         client = client or anthropic.Anthropic()
+        # No server-side fallback (F-16): each attempt is billed, and the cap can
+        # only bound one. A policy decline comes back as stop_reason "refusal".
         response = client.beta.messages.create(
             model=MODEL, max_tokens=max_tokens, system=system, messages=messages,
             thinking={"type": "adaptive"}, output_config=output_config,
-            betas=[FALLBACK_BETA], fallbacks="default",
         )
     except anthropic.AnthropicError as e:
         return _finish(entry, "error", None, f"{type(e).__name__}: {e}", log_path)
@@ -74,6 +76,15 @@ def _call(entry: dict, system: str, messages: list[dict], effort: str, max_token
     entry.update(_response_fields(response))
     outcome, text, reason = _classify(response)
     return _finish(entry, outcome, text, reason, log_path)
+
+
+def _request_bytes(system: str, messages: list[dict], output_format: dict | None) -> int:
+    """UTF-8 size of what the request sends as input: an upper bound on its input
+    tokens, with JSON quoting and keys as slack for the API's message framing."""
+    parts = [system, json.dumps(messages)]
+    if output_format is not None:
+        parts.append(json.dumps(output_format))
+    return sum(len(p.encode("utf-8")) for p in parts)
 
 
 def _base_entry(now: datetime, effort: str) -> dict:

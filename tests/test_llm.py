@@ -7,7 +7,7 @@ import httpx2
 import pytest
 
 from backend import call_log
-from backend.llm import FALLBACK_BETA, MODEL, call_model
+from backend.llm import MODEL, call_model
 
 NOW = datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc)
 MESSAGES = [{"role": "user", "content": "hi"}]
@@ -63,7 +63,9 @@ def test_request_shape(log):
     assert sent["model"] == "claude-opus-5-5"
     assert sent["thinking"] == {"type": "adaptive"}
     assert sent["output_config"] == {"effort": "high", "format": fmt}
-    assert sent["betas"] == [FALLBACK_BETA] and sent["fallbacks"] == "default"
+    # F-16: no server-side fallback, so one call is one billed attempt and the
+    # spend cap's single-attempt bound holds.
+    assert "fallbacks" not in sent and "betas" not in sent
     assert sent["max_tokens"] == 2000 and sent["system"] == "sys"
     for banned in ("temperature", "top_p", "top_k", "tool_choice"):
         assert banned not in sent
@@ -222,5 +224,14 @@ def test_held_lock_blocks_without_contacting_the_api(log):
         assert held
         client = FakeClient(response())
         result = run(client, log)
+    assert result.outcome == "blocked_by_cap" and client.calls == []
+    assert run(FakeClient(response()), log).outcome == "completed"
+
+
+def test_request_input_counts_toward_the_cap(log, monkeypatch):
+    # F-09: a 20,000-byte system prompt adds up to $0.08 to the $0.32 output bound.
+    monkeypatch.setenv(call_log.CAP_ENV, "0.35")
+    client = FakeClient(response())
+    result = run(client, log, system="x" * 20_000)
     assert result.outcome == "blocked_by_cap" and client.calls == []
     assert run(FakeClient(response()), log).outcome == "completed"

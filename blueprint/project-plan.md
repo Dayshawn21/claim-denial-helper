@@ -61,7 +61,8 @@ Synthetic data only. No real PHI anywhere: repo, database, traces or demo.
 - **Model:** `claude-opus-5-5` via the official `anthropic` Python SDK. Thinking always
   on, `output_config.effort` set explicitly, structured outputs (`output_config.format`)
   or `strict: true` tools with `tool_choice: auto` (forced tool choice returns 400).
-  Server-side fallback beta (`server-side-fallback-2026-07-01`, `fallbacks: "default"`).
+  No server-side fallback: each attempt is billed and the daily spend cap can only
+  bound one (changed 2026-12-08, finding F-16).
   Check `stop_reason` before reading content.
 - **Tests:** pytest.
 

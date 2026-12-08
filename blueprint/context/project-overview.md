@@ -1,6 +1,6 @@
 # Claim Denial Helper - Project Overview
 
-<!-- blueprint:source-hash 06dc219ac97ebc5b06be63035389963a9d256fab2b0afb3e3bb91dd8bc6d0919 -->
+<!-- blueprint:source-hash 3368a2d69e649cde28dd979b09bd4c6c05cdb819721070fcd525b9fdf4305c44 -->
 
 > Claim Denial Helper helps billing staff decide whether to correct a claim, gather documentation, or appeal. It shows the evidence behind that decision and drafts an appeal for human review when the record supports one.
 
@@ -32,7 +32,7 @@ project: one demo, one held-out eval, one easy way to see it.
 
 1. [x] **Seed data** - L39240/A58993 policy chunks, payer rule, codes, dev pair (A/B differ in one fact), 13 labeled held-out cases.
 2. [x] **Redetermination deadline** - `backend/deadline.py`: notice + 5 days (or documented receipt) + 120 days, rolled past weekends and observed federal holidays (Ch. 29 §310.2); returns `{deadline, steps}` or `{missing}`.
-3. **Model call wrapper** - one place for Opus 5.5 calls: thinking on, explicit effort, fallback beta, `stop_reason` check, per-call log, daily spend cap.
+3. **Model call wrapper** - one place for Opus 5.5 calls: thinking on, explicit effort, no server-side fallback (its attempts can't be bounded by the cap), `stop_reason` check, per-call log, daily spend cap.
 4. **Decision call on the dev pair** - **headline feature.** Structured output with action, criterion id, field ids and short prose; tuned only on DEV-A/DEV-B.
 5. **Code-rendered facts and prose check** - facts rendered from stored values; block prose numbers/dates/durations not among cited values; re-check at approval and export.
 6. **Repeatability check** - 5 runs of each dev case agree on the decision.
@@ -106,7 +106,7 @@ below are what exists in the seed files plus what the plans require of runs and 
 - **Python + FastAPI** - backend and domain logic (`backend/`); deadline module is stdlib-only.
 - **Postgres** - storage; plain keyword search unless retrieval outgrows it (then pgvector).
 - **Next.js** - review screen and public replay (not scaffolded).
-- **Claude `claude-opus-5-5`** via the `anthropic` Python SDK - decision and prose; thinking on, `output_config.effort` explicit, structured outputs or `strict: true` tools with `tool_choice: auto`, server-side fallback beta `server-side-fallback-2026-07-01`.
+- **Claude `claude-opus-5-5`** via the `anthropic` Python SDK - decision and prose; thinking on, `output_config.effort` explicit, structured outputs or `strict: true` tools with `tool_choice: auto`; no server-side fallback, so each call is one billed attempt the daily spend cap can bound (changed 2026-12-08, F-16).
 - **pytest** - tests and the held-out eval command.
 
 ## Monetization

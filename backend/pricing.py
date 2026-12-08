@@ -48,6 +48,10 @@ def cost_usd(model: str | None, usage: Any) -> float | None:
     return total
 
 
-def max_output_cost(model: str, max_tokens: int) -> float | None:
+def max_call_cost(model: str, input_bytes: int, max_tokens: int) -> float | None:
+    """Upper bound on one call's cost. A token covers at least one byte of text, so
+    the request's UTF-8 byte count bounds its input tokens, as max_tokens bounds output."""
     rates = PRICES.get(model)
-    return None if rates is None else max_tokens * rates["output"] / 1_000_000
+    if rates is None:
+        return None
+    return (input_bytes * rates["input"] + max_tokens * rates["output"]) / 1_000_000

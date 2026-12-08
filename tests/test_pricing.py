@@ -2,7 +2,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from backend.pricing import cost_usd, max_output_cost
+from backend.pricing import cost_usd, max_call_cost
 
 
 def usage(**kw):
@@ -47,8 +47,10 @@ def test_unpriced_fallback_model_is_none():
 
 def test_unknown_model_is_none():
     assert cost_usd("claude-unknown", usage(input_tokens=10)) is None
-    assert max_output_cost("claude-unknown", 100) is None
 
 
-def test_max_output_cost():
-    assert max_output_cost("claude-opus-5-5", 16_000) == pytest.approx(0.32)
+def test_max_call_cost_adds_the_input_bound():
+    # F-09: a DEV-A decision request is 16,529 bytes; each byte is priced as one input token.
+    assert max_call_cost("claude-opus-5-5", 16_529, 16_000) == pytest.approx(0.386116)
+    assert max_call_cost("claude-opus-5-5", 0, 16_000) == pytest.approx(0.32)
+    assert max_call_cost("claude-unknown", 10, 100) is None
