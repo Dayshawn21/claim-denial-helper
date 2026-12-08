@@ -25,7 +25,10 @@
 - Type hints on public functions; `TypedDict` for dict-shaped results (see `backend/deadline.py`).
 - Dates are `datetime.date`, serialized as ISO `YYYY-MM-DD`.
 - Return structured results (`{"deadline", "steps"}` or `{"missing": [...]}`) for
-  expected gaps; raise only for inconsistent input.
+  expected gaps; raise only for inconsistent input. Exception: dates in the record
+  that run backwards are reported as not computable (`{"reversed": [...]}`, as in
+  `redetermination_deadline` and the duration facts) rather than raised, because a
+  raise there would discard a paid run.
 
 ## File Organization
 
@@ -33,8 +36,10 @@
 - `frontend/` - Next.js 16 app (App Router, TypeScript, plain CSS in `app/globals.css`).
   Pages are server components that read the API through `frontend/lib/api.ts`
   (server-only, `CDH_API_URL`); client components hold UI state only. The frontend
-  shows API values and never computes dates or writes fact sentences. No frontend
-  unit tests: UI is verified by lint, build and page evidence.
+  shows API values and never computes dates or writes fact sentences. Pure helpers in
+  `frontend/lib/` are unit tested with Node's built-in test runner
+  (`frontend/lib/*.test.mjs`, `npm --prefix frontend test`, no extra dependencies);
+  pages are verified by lint, build and page evidence.
 - `data/` - seed JSON: `policy/`, `payer/`, `codes/`, `cases/dev/`, `cases/heldout/`
 - `tests/` - pytest files, `tests/test_<module>.py`
 
