@@ -15,14 +15,6 @@
 **Suggested fix:** Pass the requested model (`MODEL`) as the default for iterations that do not name a model, keeping `response.model` only for the iteration-less case, and adjust `test_iterations_summed_per_model`. No current requirement is lost.
 **Resolution:** Re-examined 2026-12-08 by /audit: since F-16 the request sends no fallbacks, so no fallback-served response is expected and this path is unreachable while that holds. Left open: the pricing code still has the defect if fallbacks or a second priced model return.
 
-### F-21 [P2] open - The CI.6 summary omits the functional-improvement alternative
-
-**File:** data/policy/L39240_R5_JF.json:224
-**Found:** 2026-12-08 by /audit (scope: full; all lenses)
-**Why it matters:** The verbatim `L39240.CI.6` text accepts 50% pain improvement for three months *or* at least 50% improvement in the ability to perform previously painful movements and ADLs. The summary, rendered to reviewers as a fact sentence, names only the pain pathway (and the 14-day pathway from F-08). A case relying on functional improvement would show a criterion that seems to contradict the recommendation, the same class as F-08.
-**Suggested fix:** Add the functional-improvement alternative to the summary only; keep `text` verbatim. Display-only, so dev-pair runs are unaffected.
-**Resolution:**
-
 ### F-22 [P3] open - A wrongly cased case id passes the dev-case check on Windows
 
 **File:** backend/decision_context.py:27

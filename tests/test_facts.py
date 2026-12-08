@@ -35,10 +35,11 @@ def test_dev_b_missing_care_is_not_documented():
     assert len(facts) == 2
 
 
-def test_ci6_fact_names_both_repeat_pathways():
+def test_ci6_fact_names_every_repeat_pathway():
     ci6 = next(c for c in load_policy() if c["criterion_id"] == "L39240.CI.6")
     text = criterion_fact(ci6)["text"]
-    assert "50%" in text and "3 months" in text  # the first injection worked
+    assert "50%" in text and "3 months" in text  # the first injection eased pain
+    assert "ability to perform previously painful movements and ADLs" in text  # or function
     assert "14 days" in text and "different approach" in text  # the first injection failed
 
 
