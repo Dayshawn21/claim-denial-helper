@@ -46,11 +46,3 @@
 **Why it matters:** `_run` calls `scripts.repeat.main`, which calls `load_env()` with its default path (the project-root `.env`). In a checkout that has a `.env` (the main checkout holds an API key and the daily cap), every test after these leaks those variables in `os.environ` for the rest of the pytest session. No live call is reachable today, because every `call_model` test injects a fake client or patches `anthropic.Anthropic`, but the suite's "no live API calls" guarantee now depends on that discipline, and env-sensitive tests can pass or fail depending on whether a developer's `.env` exists and on test order. Not seen in this worktree, which has no `.env`.
 **Suggested fix:** In `_run`, `monkeypatch.setattr("scripts.repeat.load_env", lambda: None)` (or give `main` an `env_path` seam and point it at a missing file). No current requirement is lost.
 **Resolution:** Fixed on `fix/repeat-cap-wording-and-test-env`: an autouse fixture in `tests/test_repeat_script.py` replaces `scripts.repeat.load_env` with a no-op; `test_a_run_leaves_the_environment_unchanged` checks `os.environ` is unchanged after a run. `scripts/repeat.py` still loads `.env` for the CLI.
-
-### F-37 [P3] open - The prompt says a null duration means undocumented inputs
-
-**File:** backend/prompts/decision.md:7
-**Found:** 2026-12-07 by /audit (scope: current; all lenses)
-**Why it matters:** After the F-34 fix, `derived_by_code` can send `{"value": null, "reversed": [...]}` when both dates are documented but in the wrong order. The prompt still says "A null value means the inputs it needs are not documented", so the model is told something untrue for that case and may ask staff to gather records that already exist. No seeded case has reversed dates, so no current run is affected. This is still better than before, when the model was sent a negative duration.
-**Suggested fix:** Add one clause to line 7: a null value with `reversed` means the documented dates are in the wrong order. This changes the prompt hash, so it needs the user's decision on whether to re-run the dev-pair repeatability check (10 live calls) afterwards.
-**Resolution:**

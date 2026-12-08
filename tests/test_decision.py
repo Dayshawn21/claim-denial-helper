@@ -152,3 +152,14 @@ def test_decide_gives_no_draft_for_an_appeal_without_appeal_rights(monkeypatch):
     assert result["outcome"] == "no_decision"
     assert result["reason"] == (
         NO_DRAFT + "the remittance says the claim has no appeal rights (MA130)")
+
+
+def test_prompt_explains_both_kinds_of_null_duration():
+    # F-37: since F-34 a null duration comes with `missing` or `reversed`; the prompt
+    # must not tell the model that every null means undocumented inputs.
+    prompt = decision.PROMPT_PATH.read_text(encoding="utf-8")
+    assert "`missing`" in prompt and "`reversed`" in prompt
+    assert "A null value means the inputs it needs are not documented" not in prompt
+    # The same sentence covers `icd10_coverage`, which is not a duration.
+    assert "the duration is unknown" not in prompt
+    assert "the value is unknown" in prompt
