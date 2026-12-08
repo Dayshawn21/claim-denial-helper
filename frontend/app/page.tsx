@@ -70,7 +70,7 @@ export default async function RunsPage() {
                   </td>
                   <td className="num">
                     {run.cost_usd === null ? (
-                      <span className="muted">None</span>
+                      <span className="muted">Not Recorded</span>
                     ) : (
                       <span className="carbon">${run.cost_usd}</span>
                     )}
