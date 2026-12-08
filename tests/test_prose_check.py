@@ -46,6 +46,13 @@ def test_rendered_facts_pass_their_own_check(case, ids):
     assert check(texts, allowed_values(case, CRIT, ids)) == {"passed": True, "mismatches": []}
 
 
+def test_rendered_ci6_fact_passes_its_own_check():
+    ci6 = next(c for c in load_policy() if c["criterion_id"] == "L39240.CI.6")
+    facts = render_facts(DEV_A, ci6, [])
+    texts = {f"fact[{i}]": f["text"] for i, f in enumerate(facts)}
+    assert check(texts, allowed_values(DEV_A, ci6, [])) == {"passed": True, "mismatches": []}
+
+
 @pytest.mark.parametrize("text, kind, written", [
     ("six months", "duration", "six months"), ("5 weeks", "duration", "5 weeks"),
     ("2026-07-07", "date", "2026-07-07"), ("July 7, 2026", "date", "July 7, 2026"),

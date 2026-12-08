@@ -23,14 +23,6 @@
 **Suggested fix:** Cap the prose length in `parse_decision` (the prompt asks for two to four sentences; about 1,500 characters is ample) and treat longer prose as a parse failure; optionally bound input length in `check`.
 **Resolution:**
 
-### F-21 [P2] open - The CI.6 summary omits the functional-improvement alternative
-
-**File:** data/policy/L39240_R5_JF.json:224
-**Found:** 2026-12-08 by /audit (scope: full; all lenses)
-**Why it matters:** The verbatim `L39240.CI.6` text accepts 50% pain improvement for three months *or* at least 50% improvement in the ability to perform previously painful movements and ADLs. The summary, rendered to reviewers as a fact sentence, names only the pain pathway (and the 14-day pathway from F-08). A case relying on functional improvement would show a criterion that seems to contradict the recommendation, the same class as F-08.
-**Suggested fix:** Add the functional-improvement alternative to the summary only; keep `text` verbatim. Display-only, so dev-pair runs are unaffected.
-**Resolution:**
-
 ### F-22 [P3] open - A wrongly cased case id passes the dev-case check on Windows
 
 **File:** backend/decision_context.py:27
