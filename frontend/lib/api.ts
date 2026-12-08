@@ -26,7 +26,10 @@ export type RunSummary = {
 export type Fact = { ref: string; text: string };
 export type Mismatch = { where: string; kind: string; text: string };
 export type Check = { passed: boolean; mismatches: Mismatch[] };
-export type Deadline = { deadline: string; steps: string[] } | { missing: string[] };
+export type Deadline =
+  | { deadline: string; steps: string[] }
+  | { missing: string[] }
+  | { reversed: string[] };
 
 export type Review = {
   case_id: string;

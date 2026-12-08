@@ -55,10 +55,10 @@
 **Suggested fix:** Construct the client with `max_retries=0` (the cap and the caller already handle a failed call), or count an `error` after a sent request at its worst-case cost.
 **Resolution:**
 
-### F-29 [P3] unverified - A receipt date before the notice date would discard a paid run
+### F-29 [P3] fixed - A receipt date before the notice date would discard a paid run
 
 **File:** backend/review.py:69
 **Found:** 2026-12-08 by /audit (scope: full; all lenses)
 **Why it matters:** `redetermination_deadline` raises `ValueError` when the documented receipt date is earlier than the notice date, and `scripts/decide.py` builds the review after the paid call, so the run would not be saved. No dev case has that pattern, so it is unconfirmed.
 **Suggested fix:** Have the deadline report reversed dates as not computable (as F-34 did for durations), or catch it in `build_review` and save the run with the deadline marked unavailable.
-**Resolution:**
+**Resolution:** Confirmed 2026-12-08 with a synthetic DEV-A whose documented receipt date is before its notice date: `redetermination_deadline` raised `ValueError` and `save_run` saved nothing. Fixed: the deadline now returns `{"reversed": ["notice_date", "documented_receipt_date"]}` (not computable, like F-34's durations), export prints "not computable, documented receipt date is before the notice date", and the run review page says the same. Tests: `test_7_receipt_before_notice_is_not_computable_not_an_error`, `test_receipt_before_notice_still_builds_and_exports_a_review`, `test_receipt_before_notice_still_saves_the_paid_run`.

@@ -56,3 +56,11 @@ def test_6_observed_new_year_rolls_across_year_boundary():
     r = redetermination_deadline(notice_date=date(2027, 8, 28))
     assert r["deadline"] == date(2028, 1, 3)
     assert any("New Year's Day (observed)" in s for s in r["steps"])
+
+
+def test_7_receipt_before_notice_is_not_computable_not_an_error():
+    # F-29: a documented receipt earlier than the notice is reported, never raised.
+    r = redetermination_deadline(notice_date=date(2026, 9, 21),
+                                 documented_receipt_date=date(2026, 9, 1))
+    assert "deadline" not in r
+    assert r["reversed"] == ["notice_date", "documented_receipt_date"]

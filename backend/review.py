@@ -148,6 +148,9 @@ def _deadline_line(deadline: dict) -> str:
         d = deadline["deadline"]
         d = date.fromisoformat(d) if isinstance(d, str) else d
         return f"Redetermination deadline: {d.isoformat()}"
+    if "reversed" in deadline:
+        return ("Redetermination deadline: not computable, "
+                "documented receipt date is before the notice date")
     return "Redetermination deadline: not computable, missing " + ", ".join(deadline["missing"])
 
 
