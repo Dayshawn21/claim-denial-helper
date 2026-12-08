@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -117,7 +118,8 @@ def read_cap() -> float | None:
         cap = float(raw)
     except ValueError:
         return None
-    return cap if cap > 0 else None
+    # float() reads "inf" and "1e400" as infinity; an infinite cap admits every call.
+    return cap if math.isfinite(cap) and cap > 0 else None
 
 
 def check_cap(now: datetime, model: str, max_tokens: int, path: Path | None = None,
@@ -128,7 +130,7 @@ def check_cap(now: datetime, model: str, max_tokens: int, path: Path | None = No
     and `max_tokens` as output tokens."""
     cap = read_cap()
     if cap is None:
-        return f"{CAP_ENV} is not set to a positive number; live calls are disabled."
+        return f"{CAP_ENV} is not set to a finite positive number; live calls are disabled."
     p = log_path(path)
     try:
         today = _entries_on(_utc_day(now), p)

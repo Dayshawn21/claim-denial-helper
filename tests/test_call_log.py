@@ -45,14 +45,16 @@ def test_refused_when_worst_case_would_exceed_cap(log):
     assert call_log.check_cap(NOW, MODEL, 1_000, log) is None  # worst case $0.02
 
 
-@pytest.mark.parametrize("value", [None, "", "abc", "0", "-1"])
+@pytest.mark.parametrize("value", [None, "", "abc", "0", "-1",
+                                   # F-17: Python reads these as infinity or nan.
+                                   "inf", "-inf", "Infinity", "1e400", "nan"])
 def test_refused_when_cap_missing_or_not_positive(log, monkeypatch, value):
     if value is None:
         monkeypatch.delenv(call_log.CAP_ENV)
     else:
         monkeypatch.setenv(call_log.CAP_ENV, value)
     reason = call_log.check_cap(NOW, MODEL, 1_000, log)
-    assert reason and call_log.CAP_ENV in reason
+    assert reason and call_log.CAP_ENV in reason and "finite" in reason
 
 
 def test_unknown_cost_today_fails_closed(log):

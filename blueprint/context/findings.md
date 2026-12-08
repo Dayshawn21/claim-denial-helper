@@ -30,11 +30,3 @@
 **Why it matters:** `_run` calls `scripts.repeat.main`, which calls `load_env()` with its default path (the project-root `.env`). In a checkout that has a `.env` (the main checkout holds an API key and the daily cap), every test after these leaks those variables in `os.environ` for the rest of the pytest session. No live call is reachable today, because every `call_model` test injects a fake client or patches `anthropic.Anthropic`, but the suite's "no live API calls" guarantee now depends on that discipline, and env-sensitive tests can pass or fail depending on whether a developer's `.env` exists and on test order. Not seen in this worktree, which has no `.env`.
 **Suggested fix:** In `_run`, `monkeypatch.setattr("scripts.repeat.load_env", lambda: None)` (or give `main` an `env_path` seam and point it at a missing file). No current requirement is lost.
 **Resolution:** Fixed on `fix/repeat-cap-wording-and-test-env`: an autouse fixture in `tests/test_repeat_script.py` replaces `scripts.repeat.load_env` with a no-op; `test_a_run_leaves_the_environment_unchanged` checks `os.environ` is unchanged after a run. `scripts/repeat.py` still loads `.env` for the CLI.
-
-### F-17 [P3] open - An infinite spend cap disables the guard
-
-**File:** backend/call_log.py:115
-**Found:** 2026-12-08 while refreshing the Feature 3 walkthrough (reproduced locally)
-**Why it matters:** `read_cap` accepts any float above zero. `CDH_DAILY_SPEND_CAP_USD=inf` (or `1e400`, which parses as infinity) gives an infinite cap, so `check_cap` admits every call, while the docs say live calls need a cap. `nan` is already refused. The setting is the operator's own, so this is a footgun rather than an exploit.
-**Suggested fix:** Accept only finite caps (`math.isfinite`) and add `inf` and `1e400` to the refused values in `test_refused_when_cap_missing_or_not_positive`.
-**Resolution:**
