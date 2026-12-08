@@ -15,14 +15,6 @@
 **Suggested fix:** Pass the requested model (`MODEL`) as the default for iterations that do not name a model, keeping `response.model` only for the iteration-less case, and adjust `test_iterations_summed_per_model`. No current requirement is lost.
 **Resolution:** Re-examined 2026-12-08 by /audit: since F-16 the request sends no fallbacks, so no fallback-served response is expected and this path is unreachable while that holds. Left open: the pricing code still has the defect if fallbacks or a second priced model return.
 
-### F-20 [P2] open - A long run of number words makes the prose check slow
-
-**File:** backend/prose_check.py:43
-**Found:** 2026-12-08 by /audit (scope: full; all lenses)
-**Why it matters:** `_DURATION` backtracks on a long run of number words that never reaches a unit: `extract("one hundred and "*1000)` takes about 1 s here, and the reviewer measured 4.4 s at 2,000 and 17.7 s at 4,000 repetitions. The prose is model output (up to 16,000 tokens, no length limit in `parse_decision`), and `/runs/{id}` re-runs the check when it rebuilds a review.
-**Suggested fix:** Cap the prose length in `parse_decision` (the prompt asks for two to four sentences; about 1,500 characters is ample) and treat longer prose as a parse failure; optionally bound input length in `check`.
-**Resolution:**
-
 ### F-21 [P2] open - The CI.6 summary omits the functional-improvement alternative
 
 **File:** data/policy/L39240_R5_JF.json:224
@@ -69,12 +61,4 @@
 **Found:** 2026-12-08 by /audit (scope: full; all lenses)
 **Why it matters:** `redetermination_deadline` raises `ValueError` when the documented receipt date is earlier than the notice date, and `scripts/decide.py` builds the review after the paid call, so the run would not be saved. No dev case has that pattern, so it is unconfirmed.
 **Suggested fix:** Have the deadline report reversed dates as not computable (as F-34 did for durations), or catch it in `build_review` and save the run with the deadline marked unavailable.
-**Resolution:**
-
-### F-38 [P3] open - The duration unit list is written twice in the prose check
-
-**File:** backend/prose_check.py:48
-**Found:** 2026-12-08 by /audit (scope: current; all lenses)
-**Why it matters:** `_DURATION` spells out `minute|hour|day|week|month|year` inline, and the new `_UNIT` repeats it for `_VAGUE_DURATION`. Adding a unit to one and not the other would let that unit's inexact form escape (or the reverse).
-**Suggested fix:** Build `_DURATION` from `_UNIT` (keeping its capture group for the unit) so the list lives once. No current requirement is lost.
 **Resolution:**

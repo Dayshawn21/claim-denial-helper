@@ -3,9 +3,11 @@ import json
 import pytest
 
 from backend import decision
-from backend.decision import NO_DRAFT, decide, decision_schema, parse_decision
+from backend.decision import (MAX_PROSE_CHARS, NO_DRAFT, decide, decision_schema,
+                              parse_decision)
 from backend.decision_context import build_context, load_case, load_codes, load_policy
 from backend.llm import CallResult
+from tests.test_prose_check import DEV_A_PROSE, DEV_B_PROSE
 
 CTX = build_context(load_case("DEV-A"), load_policy(), load_codes())
 VALID = {"action": "appeal", "criterion_id": "L39240.CI.1.c",
@@ -68,6 +70,35 @@ def test_invalid_output_is_no_decision(text, problem):
     result = decide("DEV-A", call=FakeCall(text=text))
     assert result["outcome"] == "no_decision" and problem in result["reason"]
     assert result["reason"].startswith(NO_DRAFT)
+
+
+@pytest.mark.parametrize("prose", [
+    "x" * (MAX_PROSE_CHARS + 1),
+    # F-20: a long run of number words would make the prose check backtrack.
+    "one hundred and " * 1000,
+])
+def test_prose_over_the_cap_is_no_decision(prose):
+    data, problem = parse_decision(json.dumps({**VALID, "prose": prose}), CTX)
+    assert data is None and problem == f"the prose was longer than {MAX_PROSE_CHARS} characters"
+    result = decide("DEV-A", call=FakeCall(text=json.dumps({**VALID, "prose": prose})))
+    assert result["outcome"] == "no_decision" and "longer than" in result["reason"]
+
+
+def test_prose_at_the_cap_parses_and_whitespace_does_not_count():
+    prose = "  " + "x" * MAX_PROSE_CHARS + "\n"
+    data, problem = parse_decision(json.dumps({**VALID, "prose": prose}), CTX)
+    assert problem is None and data["prose"] == prose
+
+
+@pytest.mark.parametrize("case_id, action, field_ids, prose", [
+    ("DEV-A", "appeal", ["rec.conservative_care", "rec.pain.onset_date"], DEV_A_PROSE),
+    ("DEV-B", "gather", ["rec.conservative_care"], DEV_B_PROSE),
+])
+def test_stored_dev_prose_still_parses(case_id, action, field_ids, prose):
+    ctx = build_context(load_case(case_id), load_policy(), load_codes())
+    text = json.dumps({**VALID, "action": action, "field_ids": field_ids, "prose": prose})
+    data, problem = parse_decision(text, ctx)
+    assert problem is None and data["prose"] == prose
 
 
 def test_null_criterion_is_allowed_outside_appeal():

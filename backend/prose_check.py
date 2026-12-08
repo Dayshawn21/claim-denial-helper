@@ -44,14 +44,16 @@ _LONG = re.compile(rf"\b({_MONTH_RE})\.? (\d{{1,2}})(?:st|nd|rd|th)?\b(?:,? (\d{
 # "8/1" with no year: read after _US, so "8/1/2026" stays one date. Stored ratios such
 # as "NRS 8/10" read the same way on both sides, so a restated ratio still matches.
 _MONTH_DAY = re.compile(r"\b(\d{1,2})/(\d{1,2})\b(?!/\d)")
+# The unit words, written once for _DURATION and _UNIT.
+_UNIT_WORD = "minute|hour|day|week|month|year"
 _DURATION = re.compile(
-    rf"\b({_QUANTITY}|\d+|an?)(?:\s*\((\d+)\))?[\s-]+(minute|hour|day|week|month|year)s?\b",
+    rf"\b({_QUANTITY}|\d+|an?)(?:\s*\((\d+)\))?[\s-]+({_UNIT_WORD})s?\b",
     re.IGNORECASE)
 # An inexact duration ("half a month", "six weeks and a half", "a few days", "1.5
 # months", "a fortnight") is read whole, before _DURATION, and becomes one token that
 # passes only when a cited stored value says the same thing. Flat alternations only,
 # so a long input cannot make it backtrack (see _DURATION).
-_UNIT = r"(?:minute|hour|day|week|month|year)s?\b"
+_UNIT = rf"(?:{_UNIT_WORD})s?\b"
 _ONE_WORD = rf"(?:(?:{_alt(_TENS)})[\s-]+)?(?:{_alt([*NUMBER_WORDS, *_TENS])})\b"
 _VAGUE_DURATION = re.compile(
     rf"\b(?:(?:{_ONE_WORD}|\d+)\s+and\s+)?(?:an?\s+)?(?:half|quarter)(?:\s+an?)?[\s-]+{_UNIT}"

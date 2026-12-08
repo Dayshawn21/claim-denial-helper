@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import api, db
+from backend.decision import MAX_PROSE_CHARS
 from backend.decision_context import DATA, load_policy
 from backend.decision_context import load_case, policy_in_effect
 from tests.test_db import (SECRET_URL, feature4_run, needs_db, schema_url,  # noqa: F401
@@ -129,6 +130,9 @@ def test_synthetic_correction_rebuilds_to_a_correction_note():
     ({**feature4_run(), "action": "appeal", "criterion_id": ["L39240.CI.1.c"]}, "DEV-B"),
     ({**feature4_run(), "action": ["gather"]}, "DEV-B"),
     ({**feature4_run(), "prose": {"text": "x"}}, "DEV-B"),
+    # F-39: prose over the decision cap is refused before the prose check runs.
+    ({**feature4_run(), "prose": "x" * (MAX_PROSE_CHARS + 1)}, "DEV-B"),
+    ({**feature4_run(), "prose": "one hundred and " * 1000}, "DEV-B"),
 ])
 def test_no_review_when_it_cannot_be_built(doc, case):
     assert api.run_review(doc, load_case(case) if case else None,
