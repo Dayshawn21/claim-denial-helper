@@ -39,13 +39,13 @@
 **Suggested fix:** Have `check_cap` sum through one helper (pass it the `today` list) or delete `spent_today` and move its tests to `check_cap`. No current requirement is lost.
 **Resolution:** Fixed 2026-12-08: deleted `spent_today`, so `check_cap` holds the only sum of today's spend. Its tests now go through `check_cap` (empty log, other UTC days ignored, several entries summed with an unpriced failed call counted as $0), checking the spend the refusal reports.
 
-### F-28 [P3] unverified - SDK retries may bill attempts the spend cap did not reserve
+### F-28 [P3] fixed - SDK retries may bill attempts the spend cap did not reserve
 
 **File:** backend/llm.py:61
 **Found:** 2026-12-08 by /audit (scope: full; all lenses)
 **Why it matters:** `anthropic.Anthropic()` keeps the SDK's default `max_retries=2` and retries timeouts, 408/409/429 and 5xx. If Anthropic bills a timed-out or disconnected request and the last attempt fails, the log entry has no cost and `check_cap` counts it as $0, the same shape as F-16 (one reservation, several billed attempts). Unconfirmed: depends on how Anthropic bills client-side timeouts.
 **Suggested fix:** Construct the client with `max_retries=0` (the cap and the caller already handle a failed call), or count an `error` after a sent request at its worst-case cost.
-**Resolution:**
+**Resolution:** Confirmed 2026-12-08 against the installed SDK (anthropic 2.17.0): `DEFAULT_MAX_RETRIES = 2`, and the client retries 408, 409, 429, 5xx and transport failures such as timeouts. An offline probe with a mock transport returning 500 saw 3 attempts from the default client and 1 with `max_retries=0`. Fixed: `call_model` builds its client with `anthropic.Anthropic(max_retries=0)`, so one cap reservation covers the one attempt sent; a failed attempt is logged as `error` as before. Test: `tests/test_llm.py::test_default_client_never_retries`. Whether Anthropic bills a client-side timeout is still unknown, but no attempt now goes out beyond the one reserved.
 
 ### F-29 [P3] unverified - A receipt date before the notice date would discard a paid run
 
