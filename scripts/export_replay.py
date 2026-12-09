@@ -10,6 +10,7 @@ unchanged file.
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,10 +54,15 @@ def collect(client: TestClient) -> dict:
 def write(data: dict, out: Path) -> None:
     """Replace `out` only once the whole file is written."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_name(out.name + ".tmp")
-    tmp.write_text(json.dumps(data, sort_keys=True, indent=1, ensure_ascii=False) + "\n",
-                   encoding="utf-8", newline="\n")
-    os.replace(tmp, out)
+    # A temp name of its own, so two exports at once never share a half-written file.
+    fd, tmp = tempfile.mkstemp(dir=out.parent, prefix=out.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(data, sort_keys=True, indent=1, ensure_ascii=False) + "\n")
+        os.replace(tmp, out)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def main(argv: list[str] | None = None, url: str | None = None, out: Path = OUT) -> int:
@@ -65,11 +71,17 @@ def main(argv: list[str] | None = None, url: str | None = None, out: Path = OUT)
         return 2
     try:
         with db.connect(url) as conn:
+            # One read-only snapshot: a load running meanwhile can't leave the file
+            # with a run listed in `runs` but missing from `run`.
+            conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+            conn.read_only = True
+
             def one_conn():
                 yield conn
             api.app.dependency_overrides[api.get_conn] = one_conn
             try:
-                data = collect(TestClient(api.app))
+                with conn.transaction():
+                    data = collect(TestClient(api.app))
             finally:
                 api.app.dependency_overrides.pop(api.get_conn, None)
     except (RuntimeError, ExportError) as e:

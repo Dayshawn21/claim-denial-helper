@@ -30,3 +30,27 @@
 **Why it matters:** With `CDH_REPLAY=1`, a replay file of another format makes `listRuns` return `not_found`, and the page says "The API is not reachable."; an empty file says "Load them with scripts/load_db.py". Neither is true of a build that has no API. The picker handles the same case with "No cases loaded." Not reachable with the committed file, hence P3.
 **Suggested fix:** Treat `not_found` like an empty list (as the picker does) and use copy that fits both modes, such as "No saved runs." No current requirement is lost.
 **Resolution:** Fixed 2026-12-08: `app/runs/page.tsx` reads `runs` as the list or `[]`, shows "The API is not reachable." only for `unavailable`, and shows "No saved runs." for an empty list or `not_found`. Frontend tests, lint and both builds pass. Awaiting `/audit` to close.
+
+### F-51 [P2] fixed - The export could read a half-finished load
+
+**File:** scripts/export_replay.py:76
+**Found:** 2026-12-08 by PR review of #17 (pasted by the user)
+**Why it matters:** The export made each API read on an autocommit connection, so every query saw the database as of that moment. A `load_db.py` run during an export could leave a run in `runs` with no entry in `run`, or policy from a different load than the cases.
+**Suggested fix:** Run the whole export in one read-only REPEATABLE READ transaction.
+**Resolution:** Fixed 2026-12-08, test-first: `main` sets the connection to REPEATABLE READ and read-only and runs `collect` inside one `conn.transaction()`. `test_export_reads_one_snapshot` imports two runs from a second connection right after the export's first read; the file still has no runs. It failed before the fix. Awaiting `/audit` to close.
+
+### F-52 [P2] fixed - Two exports at once shared one temp file
+
+**File:** scripts/export_replay.py:56
+**Found:** 2026-12-08 by PR review of #17 (pasted by the user)
+**Why it matters:** `write` always used `replay.json.tmp`, so two exports at the same time could interleave in it, and a failed write left the temp file behind.
+**Suggested fix:** Give each write its own temp file in the same folder, and remove it on failure.
+**Resolution:** Fixed 2026-12-08, test-first: `write` uses `tempfile.mkstemp` beside the target and unlinks it if anything fails before the replace. `test_each_write_uses_its_own_temp_file` (an existing `replay.json.tmp` is left alone) and `test_a_failed_write_leaves_no_temp_file` both failed before the fix. Awaiting `/audit` to close.
+
+### F-53 [P3] fixed - The export test did not check every policy date was exported
+
+**File:** tests/test_export_replay_script.py:103
+**Found:** 2026-12-08 by PR review of #17 (pasted by the user)
+**Why it matters:** The test only asserted that `policy` was non-empty, so an export that dropped a date of service would still pass, and the run page for that case would show the criterion as not in policy.
+**Suggested fix:** Compare the exported dates with every documented `claim.date_of_service` in the seed cases.
+**Resolution:** Fixed 2026-12-08: the test now asserts `set(data["policy"])` equals the documented dates read straight from `data/cases/*/*.json`. Awaiting `/audit` to close.
