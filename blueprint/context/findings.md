@@ -54,3 +54,11 @@
 **Why it matters:** The test only asserted that `policy` was non-empty, so an export that dropped a date of service would still pass, and the run page for that case would show the criterion as not in policy.
 **Suggested fix:** Compare the exported dates with every documented `claim.date_of_service` in the seed cases.
 **Resolution:** Fixed 2026-12-08: the test now asserts `set(data["policy"])` equals the documented dates read straight from `data/cases/*/*.json`. Awaiting `/audit` to close.
+
+### F-57 [P3] open - With the flag off, a malformed POST /intake body answers 422, not the unknown-route 404
+
+**File:** backend/api.py:194
+**Found:** 2026-12-09 by /audit (scope: current; lens: quality, tests; independent review)
+**Why it matters:** The spec says any `CDH_LOCAL_INTAKE` value but `"1"` answers 404 `{"detail": "Not Found"}`, the same as an unknown route, and the `_intake_enabled` docstring says it "runs before the body is read". In the installed FastAPI, `get_request_handler` reads and JSON-decodes the body (raising a 422 `json_invalid`) before `solve_dependencies` runs the gate (`.venv/Lib/site-packages/fastapi/routing.py` around lines 472-530). So with the flag off, a POST with `content-type: application/json` and an unparsable body gets 422, and `/openapi.json` and `/docs` list `/intake` regardless of the flag. No model call, file write or data exposure follows, and the API is a local dev server, hence P3. `test_intake_is_an_unknown_route_unless_the_flag_is_1` only sends well-formed JSON bodies, so it does not catch this.
+**Suggested fix:** Read the raw request in the handler instead of a pydantic body param (take `request: Request`, check the gate first, then `await request.json()` inside a try), or register the route with `include_in_schema=False` and correct the docstring; add a flag-off test with a malformed body. Alternatively, record that only the documented case (a well-formed body) is guaranteed 404. No current requirement is lost.
+**Resolution:**

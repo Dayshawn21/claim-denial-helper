@@ -1,4 +1,7 @@
-"""Read-only HTTP API over the Postgres store. Every endpoint is a GET.
+"""Read-only HTTP API over the Postgres store. Every database endpoint is a GET.
+
+The one POST, `/intake`, exists only when CDH_LOCAL_INTAKE=1: it runs a live decision
+on a pasted synthetic case and saves it under var/intake/, never to the database.
 
 Case responses never include the eval answer key (`label`). Error responses never
 include the database URL or a driver message.
@@ -6,16 +9,23 @@ include the database URL or a driver message.
 
 from __future__ import annotations
 
+import json
+import logging
+import os
 from collections.abc import Iterator
-from datetime import date, timezone
+from datetime import date, datetime, timezone
 from typing import Literal
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
-from backend import db
-from backend.decision import MAX_PROSE_CHARS
+from backend import db, intake
+from backend.decision import MAX_PROSE_CHARS, decide_case
+from backend.decision_context import DATA, load_codes, load_policy, policy_in_effect
+from backend.env import PROJECT_ROOT, load_env
+from backend.llm import call_model
 from backend.responsibility import responsibility
 from backend.review import build_review
 
@@ -162,3 +172,71 @@ def get_run(run_id: int = Path(ge=1, le=BIGINT_MAX), conn=Depends(get_conn)):
                                                      codes)
     out["code_rule"] = code_rule(row["criterion_id"], codes)
     return out
+
+
+# ---- Local intake (CDH_LOCAL_INTAKE=1 only) ----
+
+INTAKE_FLAG = "CDH_LOCAL_INTAKE"
+INTAKE_EFFORT = "high"
+INTAKE_RUN_KEYS = ("case_id", "outcome", "action", "criterion_id", "field_ids", "prose",
+                   "reason", "review", "effort", "response_model", "cost_usd", "ts")
+PAYER_PATH = DATA / "payer" / "original_medicare.json"
+# Module attributes so tests can swap in a fake call and a temporary folder.
+intake_call = call_model
+intake_dir = intake.INTAKE_DIR
+_log = logging.getLogger(__name__)
+
+
+class IntakeRequest(BaseModel):
+    case_json: str
+
+
+def _intake_enabled() -> None:
+    """Runs before the body is read, so a closed intake answers like an unknown route."""
+    load_env()  # .env may set the flag, the key and the cap; shell variables win
+    if os.environ.get(INTAKE_FLAG) != "1":
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+def _file_policy(case: dict) -> list[dict]:
+    field = case["claim"]["claim.date_of_service"]
+    if not field.get("documented"):
+        return []
+    return policy_in_effect(load_policy(), date.fromisoformat(field["value"]))
+
+
+def _shown_path(path) -> str:
+    try:
+        return path.relative_to(PROJECT_ROOT).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+@app.post("/intake", dependencies=[Depends(_intake_enabled)])
+def post_intake(body: IntakeRequest):
+    try:
+        case = intake.parse_case(body.case_json)
+    except intake.IntakeError as e:
+        return JSONResponse(status_code=422,
+                            content={"detail": "Invalid case.", "errors": e.errors})
+    try:
+        now = datetime.now(timezone.utc)
+        result = decide_case(case, effort=INTAKE_EFFORT, call=intake_call, now=now)
+        policy, codes = _file_policy(case), load_codes()
+        try:
+            review = build_review(result, case, policy=policy, codes=codes)
+        except intake.VALUE_ERRORS:
+            review = None  # the paid decision is still saved and shown
+        path = intake.save_intake_run(case, result, review, INTAKE_EFFORT, now, intake_dir)
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        payer_rule = json.loads(PAYER_PATH.read_text(encoding="utf-8"))
+        cited = result["criterion_id"]
+        return {"run": {k: saved[k] for k in INTAKE_RUN_KEYS},
+                "case": case,
+                "responsibility": responsibility(case, payer_rule, codes),
+                "criterion": next((c for c in policy if c["criterion_id"] == cited), None),
+                "code_rule": code_rule(cited, codes),
+                "saved": _shown_path(path)}
+    except Exception:
+        _log.exception("local intake failed")
+        return JSONResponse(status_code=500, content={"detail": "Intake failed."})
