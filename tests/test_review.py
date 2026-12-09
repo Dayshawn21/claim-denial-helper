@@ -6,7 +6,7 @@ import pytest
 from backend.deadline import redetermination_deadline
 from backend.decision import Decision
 from backend.decision_context import load_case
-from backend.review import approve, build_review, export, find_criterion
+from backend.review import approve, build_review, case_deadline, export, find_criterion
 
 DEV_A = load_case("DEV-A")
 DEV_B = load_case("DEV-B")
@@ -257,3 +257,29 @@ def test_receipt_before_notice_still_builds_and_exports_a_review():
     out = export(_approved(_saved(review), case), case)
     assert out["text"].endswith("Redetermination deadline: not computable, "
                                 "documented receipt date is before the notice date")
+
+
+def _no_appeal_case():
+    # A synthetic DEV-A whose remittance lists MA130: no appeal rights. Never a held-out case.
+    case = json.loads(json.dumps(DEV_A))
+    case["remit"]["remit.rarc"]["value"] = ["N115", "MA130"]
+    return case
+
+
+def test_no_appeal_remittance_has_no_redetermination_deadline():
+    # The notice date is documented; MA130 still rules out any deadline.
+    case = _no_appeal_case()
+    assert case_deadline(case) == {"no_appeal": ["MA130"]}
+    review = build_review(decided("DEV-A", "correct", ["remit.rarc"], "Fix and resubmit.",
+                                  criterion="CODE.RARC.MA130"), case)
+    assert review["outcome"] == "correction_note"
+    assert review["deadline"] == {"no_appeal": ["MA130"]}
+
+
+def test_no_appeal_review_exports_the_no_deadline_line():
+    case = _no_appeal_case()
+    review = build_review(decided("DEV-A", "correct", ["remit.rarc"], "Fix and resubmit.",
+                                  criterion="CODE.RARC.MA130"), case)
+    out = export(_approved(_saved(review), case), case)
+    assert out["text"].endswith("Redetermination deadline: none, the remittance says the "
+                                "claim has no appeal rights (MA130)")

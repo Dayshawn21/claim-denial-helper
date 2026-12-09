@@ -41,7 +41,8 @@ export type Check = { passed: boolean; mismatches: Mismatch[] };
 export type Deadline =
   | { deadline: string; steps: string[] }
   | { missing: string[] }
-  | { reversed: string[] };
+  | { reversed: string[] }
+  | { no_appeal: string[] };
 
 export type Review = {
   case_id: string;

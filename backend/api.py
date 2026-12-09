@@ -27,7 +27,7 @@ from backend.decision_context import DATA, load_codes, load_policy, policy_in_ef
 from backend.env import PROJECT_ROOT, load_env
 from backend.llm import call_model
 from backend.responsibility import responsibility
-from backend.review import build_review
+from backend.review import build_review, case_deadline
 
 app = FastAPI(title="Claim Denial Helper API")
 
@@ -74,14 +74,15 @@ def run_review(doc: dict, case: dict | None, policy: list[dict],
     """The review stored in a saved run, else one rebuilt by code from its decision.
 
     Runs saved before review existed have no `review`; the rebuild is a view and is
-    never written back. `policy` is the chunks in effect on the case's date of
-    service: a cited policy criterion must be among them, so the facts, the prose
+    never written back. A stored review's deadline is recomputed from the case.
+    `policy` is the chunks in effect on the case's date of service: a cited policy
+    criterion must be among them, so the facts, the prose
     check and the evidence all use the same applicable text. `codes` is the code
     table from the database, which `code_rule` also reads. Returns (None, None)
     when no review can be produced.
     """
     if isinstance(doc.get("review"), dict):
-        return doc["review"], "stored"
+        return _current_deadline(doc["review"], case), "stored"
     if case is None or any(k not in doc for k in DECISION_KEYS):
         return None, None
     # A run file is imported as is, so its text fields can hold any JSON type.
@@ -97,6 +98,21 @@ def run_review(doc: dict, case: dict | None, policy: list[dict],
         return build_review(decision, case, policy=policy, codes=codes or {}), "rebuilt"
     except (KeyError, ValueError, TypeError):
         return None, None
+
+
+def _current_deadline(review: dict, case: dict | None) -> dict:
+    """A stored review with its deadline recomputed from the case. The deadline is
+    written by code from stored values, never by the model, so a rule fixed since the
+    run was saved (such as no deadline when the remittance rules out an appeal) shows
+    on old runs too. The rest of the stored review is returned as saved; nothing is
+    written back. Without a readable case the stored deadline stays."""
+    if case is None:
+        return review
+    try:
+        deadline = case_deadline(case)
+    except (KeyError, ValueError, TypeError, AttributeError):
+        return review
+    return {**review, "deadline": deadline}
 
 
 def _policy_for(conn, case: dict | None) -> list[dict]:

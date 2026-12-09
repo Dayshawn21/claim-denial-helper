@@ -11024,14 +11024,8 @@
     },
     "criterion_id": "CODE.RARC.MA130",
     "deadline": {
-     "deadline": "2027-03-22",
-     "steps": [
-      "Notice dated 2026-11-16 (Monday).",
-      "Presumed received 2026-11-21 (Saturday): notice date + 5 calendar days (Ch. 29 §310.2).",
-      "Day 120 after receipt is 2027-03-21 (Sunday) (Ch. 29 §310.2).",
-      "2027-03-21 (Sunday) is a nonwork day: Sunday.",
-      "Rolled forward to the first working day, 2027-03-22 (Monday) (Ch. 29 §310.2 rollover).",
-      "Deadline: 2027-03-22 (Monday)."
+     "no_appeal": [
+      "MA130"
      ]
     },
     "facts": [

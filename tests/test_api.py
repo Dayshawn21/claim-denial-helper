@@ -9,6 +9,7 @@ from backend import api, db
 from backend.decision import MAX_PROSE_CHARS
 from backend.decision_context import DATA, load_policy
 from backend.decision_context import load_case, policy_in_effect
+from backend.review import case_deadline
 from tests.test_db import (SECRET_URL, feature4_run, needs_db, schema_url,  # noqa: F401
                            test_schema, write_runs)
 
@@ -89,11 +90,34 @@ def correction_run():
             "ts": "2026-12-05T03:30:00+00:00"}
 
 
-def test_stored_review_is_returned_unchanged():
-    stored = {"outcome": "appeal_draft", "status": "draft", "anything": [1, 2]}
+def test_stored_review_is_returned_as_saved_with_a_recomputed_deadline():
+    stored = {"outcome": "appeal_draft", "status": "draft", "anything": [1, 2],
+              "deadline": {"deadline": "2027-01-25", "steps": ["saved"]}}
     doc = {**feature4_run(), "review": stored}
-    assert (api.run_review(doc, load_case("DEV-B"), in_effect("DEV-B"), CODES)
-            == (stored, "stored"))
+    review, source = api.run_review(doc, load_case("DEV-B"), in_effect("DEV-B"), CODES)
+    assert source == "stored"
+    assert review == {**stored, "deadline": case_deadline(load_case("DEV-B"))}
+    assert review["deadline"]["deadline"] == date(2027, 1, 25)
+    assert stored["deadline"]["steps"] == ["saved"]  # the saved run is not changed
+
+
+def test_stored_review_without_its_case_keeps_the_saved_deadline():
+    stored = {"outcome": "appeal_draft", "deadline": {"deadline": "2027-01-25", "steps": []}}
+    doc = {**feature4_run(), "review": stored}
+    assert api.run_review(doc, None, [], CODES) == (stored, "stored")
+
+
+def test_stored_review_on_a_no_appeal_remittance_shows_no_deadline():
+    # A synthetic DEV-A listing MA130, never a held-out case. Its stored review, saved
+    # before the rule, still holds a computed date.
+    case = load_case("DEV-A")
+    case["remit"]["remit.rarc"]["value"] = ["MA130"]
+    stored = {"outcome": "correction_note", "prose": "Fix and resubmit.",
+              "deadline": {"deadline": "2026-12-21", "steps": ["Deadline: 2026-12-21."]}}
+    review, source = api.run_review({**correction_run(), "review": stored}, case,
+                                    in_effect("DEV-A"), CODES)
+    assert source == "stored" and review["prose"] == "Fix and resubmit."
+    assert review["deadline"] == {"no_appeal": ["MA130"]}
 
 
 def test_decision_saved_before_review_is_rebuilt():

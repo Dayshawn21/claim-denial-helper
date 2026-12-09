@@ -6,7 +6,8 @@ from datetime import date
 from typing import TypedDict
 
 from backend.deadline import redetermination_deadline
-from backend.decision import NO_DRAFT, Decision, appeal_problem, cited_fields_problem
+from backend.decision import (APPEAL_WITHOUT_RIGHTS, NO_DRAFT, Decision, appeal_problem,
+                              cited_fields_problem)
 from backend.decision_context import case_fields, load_codes, load_policy, no_appeal_codes
 from backend.facts import Fact, render_facts
 from backend.prose_check import CheckResult, allowed_values, check
@@ -65,7 +66,12 @@ def _documented_date(fields: dict, field_id: str) -> date | None:
 
 
 def case_deadline(case: dict) -> dict:
+    """The redetermination deadline, or {"no_appeal": codes} when the remittance lists a
+    code that says the claim has no appeal rights: there is then no deadline to meet."""
     fields = case_fields(case)
+    blocking = no_appeal_codes(fields)
+    if blocking:
+        return {"no_appeal": blocking}
     return redetermination_deadline(_documented_date(fields, "remit.notice_date"),
                                     _documented_date(fields, "remit.documented_receipt_date"))
 
@@ -148,6 +154,9 @@ def _deadline_line(deadline: dict) -> str:
         d = deadline["deadline"]
         d = date.fromisoformat(d) if isinstance(d, str) else d
         return f"Redetermination deadline: {d.isoformat()}"
+    if "no_appeal" in deadline:
+        return ("Redetermination deadline: none, "
+                + APPEAL_WITHOUT_RIGHTS.format(codes=", ".join(deadline["no_appeal"])))
     if "reversed" in deadline:
         return ("Redetermination deadline: not computable, "
                 "documented receipt date is before the notice date")

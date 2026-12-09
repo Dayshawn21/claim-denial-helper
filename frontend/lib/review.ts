@@ -9,12 +9,14 @@ export function renderableReview(value: unknown): Review | null {
   if (!value || typeof value !== "object") return null;
   const r = value as Record<string, unknown>;
   const d = r.deadline as Record<string, unknown> | null | undefined;
-  // Same order as the renderer: a `reversed` key, then a `missing` key, picks that shape,
-  // whatever else is there.
+  // Same order as the renderer: a `no_appeal` key, then `reversed`, then `missing`, picks
+  // that shape, whatever else is there.
   const deadlineOk =
     !!d &&
     typeof d === "object" &&
-    ("reversed" in d
+    ("no_appeal" in d
+      ? Array.isArray(d.no_appeal) && d.no_appeal.length > 0 && d.no_appeal.every(isStr)
+      : "reversed" in d
       ? Array.isArray(d.reversed) && d.reversed.every(isStr)
       : "missing" in d
         ? Array.isArray(d.missing) && d.missing.every(isStr)
