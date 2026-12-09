@@ -283,3 +283,42 @@ def test_no_appeal_review_exports_the_no_deadline_line():
     out = export(_approved(_saved(review), case), case)
     assert out["text"].endswith("Redetermination deadline: none, the remittance says the "
                                 "claim has no appeal rights (MA130)")
+
+
+CI_1_C = ("L39240.CI.1.c: Pain for at least 4 weeks, plus 4 weeks of failed conservative "
+          "care or documented intolerance of it.")
+
+
+def test_gather_on_a_documented_field_does_not_ask_for_it_again():
+    review = build_review(decided("DEV-A", "gather", ["rec.conservative_care"],
+                                  "The record may not show enough failed care."), DEV_A)
+    assert review["outcome"] == "documentation_question" and review["check"]["passed"]
+    assert review["question"] == ("Already on file: Noninvasive conservative care. "
+                                  "Please provide any additional documentation for " + CI_1_C)
+
+
+def test_gather_on_a_code_not_in_the_table_asks_to_confirm_it():
+    # A synthetic DEV-A whose CARC is not in the code table. Never a held-out case.
+    case = json.loads(json.dumps(DEV_A))
+    case["remit"]["remit.carc"]["value"] = "P99"
+    review = build_review(decided("DEV-A", "gather", ["remit.carc"],
+                                  "Confirm the reason code first.", criterion=None), case)
+    assert review["outcome"] == "documentation_question" and review["check"]["passed"]
+    assert review["question"] == (
+        "Claim adjustment reason code P99 is not in the code table. Please confirm with the "
+        "Medicare contractor what it means before deciding to appeal or correct.")
+
+
+def test_gather_on_a_known_documented_code_asks_what_is_still_needed():
+    review = build_review(decided("DEV-A", "gather", ["remit.carc"],
+                                  "Confirm the denial reason first.", criterion=None), DEV_A)
+    assert review["question"] == (
+        "Already on file: Claim adjustment reason code. Please clarify what is still "
+        "needed before deciding to appeal or correct.")
+
+
+def test_gather_on_missing_and_documented_fields_asks_only_for_the_missing():
+    review = build_review(decided("DEV-B", "gather", ["rec.conservative_care",
+                                                      "rec.pain.onset_date"], B_PROSE), DEV_B)
+    assert review["question"] == ("Please provide documentation of Noninvasive "
+                                  "conservative care for " + CI_1_C)
