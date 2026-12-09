@@ -104,6 +104,8 @@ Model calls go through `backend/llm.py`. They are refused unless
 
 - Frontend setup: `npm --prefix frontend install` (Next.js 16, App Router, TypeScript, plain CSS)
 - Frontend dev server: `npm --prefix frontend run dev` (http://localhost:3000; needs the API dev server running; `CDH_API_URL` overrides the API address, default http://127.0.0.1:8000; the browser never calls the API directly)
+- Export the public replay: `.venv/Scripts/python scripts/export_replay.py` (reads the database in `DATABASE_URL` through the API's own endpoints and writes `frontend/data/replay.json`, which is committed; writes nothing to the database and makes no model calls; leaves the old file on any error; rerun after loading new runs)
+- Public replay build: set `CDH_REPLAY=1`, then `npm --prefix frontend run build` and `npm --prefix frontend run start` (every read comes from `frontend/data/replay.json`; no API or database needed; the pages accept no free text)
 - Frontend tests: `npm --prefix frontend test` (Node's built-in test runner over `frontend/lib/*.test.mjs`; no extra dependencies)
 - Verify: `.venv/Scripts/python -m pytest` then `npm --prefix frontend test` then `npm --prefix frontend run lint` then `npm --prefix frontend run build`
 

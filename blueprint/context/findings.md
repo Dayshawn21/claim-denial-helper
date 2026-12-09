@@ -15,18 +15,18 @@
 **Suggested fix:** Move `RUNS_DIR` and `save_run` into a small backend module (for example `backend/runs.py`) and import them from there in `scripts/decide.py`, `scripts/repeat.py` and `backend/heldout_eval.py`. No current requirement is lost.
 **Resolution:** Re-examined 2026-12-09 by independent review (fresh subagent, claude-opus-5-5) of f6d150f..0a261ac: still present at backend/heldout_eval.py:21; remains open at P3 (non-blocking).
 
-### F-47 [P2] closed - The prompt fingerprint changes with the checkout's line endings
+### F-49 [P3] fixed - Opening a case shows the runs list's loading message
 
-**File:** backend/heldout_eval.py:108
-**Found:** 2026-12-09 by PR review of #15 (pasted by the user)
-**Why it matters:** The eval, `scripts/decide.py` and `scripts/repeat.py` hashed the raw bytes of `backend/prompts/decision.md`. A Windows checkout has CRLF there, so the report records `a3077da6…`, while the text sent to the model (read in text mode) and the committed Git content hash to `c4acfc05…`. An LF checkout would compute a different fingerprint for the same prompt and reject a valid repeatability record.
-**Suggested fix:** One shared hash of the prompt text sent, used by saved runs, repeatability and the eval; document the existing report's fingerprint as a raw-file hash.
-**Resolution:** Fixed 2026-12-09, test-first. `backend.decision.prompt_text()` reads the prompt in text mode and `decision_request` sends it; `backend.decision.prompt_sha256()` hashes that text, and `scripts/decide.py`, `scripts/repeat.py` and `backend/heldout_eval.py` all use it. Tests: `test_the_prompt_fingerprint_ignores_the_checkout_line_endings` (LF and CRLF files hash alike), `test_the_prompt_fingerprint_is_of_the_system_prompt_sent`, `test_the_eval_uses_the_shared_prompt_fingerprint`, and saved-run and repeatability-summary assertions in `test_decide_script.py` and `test_repeat_script.py`. `eval/README.md` explains that the committed report's `a3077da6…` is the raw-file hash of the same prompt. No paid call. Awaiting `/audit` to close. Closed 2026-12-09 by /audit (scope: files changed by ad1da1d; all lenses) on master f0ba13b: no raw-byte prompt hash remains in `backend/` or `scripts/` (`PROMPT_PATH.read_bytes` gone); `decision_request` sends `prompt_text()` and `prompt_sha256()` (decision.py:121-129) hashes that same text, giving `c4acfc05…`, the committed Git content's hash; decide.py:30, repeat.py:81 and heldout_eval.py preflight/_meta all call it. The four touched test files pass (77). No new defect.
+**File:** frontend/app/runs/loading.tsx:2
+**Found:** 2026-12-08 by /audit (scope: current; lens: quality)
+**Why it matters:** The new `app/runs/loading.tsx` wraps the whole `/runs` segment, so a click from the case picker to `/runs/{id}` first shows "Loading saved runs..." (seen during /check) before the run page's own "Loading the review..." boundary. The copy names the wrong page for a moment.
+**Suggested fix:** Delete `app/runs/loading.tsx` (the root `app/loading.tsx` already covers `/runs`), or give it copy that fits both pages. No current requirement is lost.
+**Resolution:** Fixed 2026-12-08: `frontend/app/runs/loading.tsx` deleted; the root `app/loading.tsx` covers `/runs` and `/runs/[runId]` keeps its own "Loading the review...". Frontend tests, lint and both builds (API and `CDH_REPLAY=1`) pass. Awaiting `/audit` to close.
 
-### F-48 [P3] closed - The exact-case-set check ignores extra files not named HO-*
+### F-50 [P3] fixed - The runs list's empty and error copy points at the API in the replay build
 
-**File:** backend/heldout_eval.py:124
-**Found:** 2026-12-09 by PR review of #15 (pasted by the user)
-**Why it matters:** `case_set_problem` scanned only `HO-*.json`, so an `EXTRA-01.json` beside the 13 expected cases passed the check.
-**Suggested fix:** Scan `*.json` and compare every stem with the expected ids.
-**Resolution:** Fixed 2026-12-09, test-first: the scan is `*.json`. The parametrized `test_the_case_set_must_be_exactly_ho_01_to_ho_13` gained an `EXTRA-01` case (refused, "unexpected EXTRA-01", no call, no marker); it failed before the fix. Awaiting `/audit` to close. Closed 2026-12-09 by /audit (scope: files changed by ad1da1d; all lenses) on master f0ba13b: `case_set_problem` (heldout_eval.py:119) globs `*.json` and compares exact stems; run directly, a folder with the 13 cases plus `EXTRA-01.json` and a `notes.txt` returns "unexpected EXTRA-01" (non-JSON files are not cases), and the committed folder returns None. No new defect.
+**File:** frontend/app/runs/page.tsx:22
+**Found:** 2026-12-08 by /audit (scope: current; lens: quality)
+**Why it matters:** With `CDH_REPLAY=1`, a replay file of another format makes `listRuns` return `not_found`, and the page says "The API is not reachable."; an empty file says "Load them with scripts/load_db.py". Neither is true of a build that has no API. The picker handles the same case with "No cases loaded." Not reachable with the committed file, hence P3.
+**Suggested fix:** Treat `not_found` like an empty list (as the picker does) and use copy that fits both modes, such as "No saved runs." No current requirement is lost.
+**Resolution:** Fixed 2026-12-08: `app/runs/page.tsx` reads `runs` as the list or `[]`, shows "The API is not reachable." only for `unavailable`, and shows "No saved runs." for an empty list or `not_found`. Frontend tests, lint and both builds pass. Awaiting `/audit` to close.

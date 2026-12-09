@@ -1,14 +1,26 @@
 import "server-only";
 
-// Typed reads from the FastAPI backend. Server components only: the browser never
-// calls the API, and no API address or response body reaches the page.
+import replayFile from "@/data/replay.json";
+import { replayGet, type ReplayData } from "./replay";
+
+// Typed reads from the FastAPI backend, or, with CDH_REPLAY=1, from the exported
+// replay file (the public build: no API, no database). Server components only:
+// the browser never calls the API, and no API address or response body reaches
+// the page.
 
 const API_URL = process.env.CDH_API_URL ?? "http://127.0.0.1:8000";
+const REPLAY = process.env.CDH_REPLAY === "1";
 
 export type Result<T> =
   | { kind: "ok"; data: T }
   | { kind: "not_found" }
   | { kind: "unavailable" };
+
+export type CaseSummary = {
+  case_id: string;
+  split: "dev" | "heldout";
+  title: string | null;
+};
 
 export type RunSummary = {
   id: number;
@@ -116,6 +128,7 @@ export type PolicyChunk = {
 };
 
 async function get<T>(path: string): Promise<Result<T>> {
+  if (REPLAY) return replayGet(replayFile as ReplayData, path) as Result<T>;
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
@@ -133,6 +146,8 @@ async function get<T>(path: string): Promise<Result<T>> {
   if (res.status === 404 || res.status === 422) return { kind: "not_found" };
   return { kind: "unavailable" };
 }
+
+export const listCases = () => get<CaseSummary[]>("/cases");
 
 export const listRuns = () => get<RunSummary[]>("/runs");
 

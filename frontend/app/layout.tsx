@@ -14,7 +14,7 @@ const carbon = Courier_Prime({
 
 export const metadata: Metadata = {
   title: "Claim Denial Helper",
-  description: "Review a saved denial decision and the evidence behind it.",
+  description: "Replay saved denial decisions and the evidence behind them.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -29,7 +29,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <p className="brand-sub">Medicare CO-50 &middot; LCD L39240</p>
             <nav aria-label="Main">
               <Link href="/" className="nav-item">
-                Saved runs
+                Cases
+              </Link>
+              <Link href="/runs" className="nav-item">
+                All saved runs
               </Link>
             </nav>
             <p className="badge">Synthetic data only</p>

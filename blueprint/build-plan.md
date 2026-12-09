@@ -17,6 +17,8 @@ item. Do not renumber completed features.
 - [x] 8. **Review screen** - Next.js view with recommendation, deadline, responsibility and clickable cited evidence
 - [x] 9. **Held-out eval** - one pytest command, run once, markdown results table with counts and one line per miss
 - [ ] 10. **Public replay** - case picker over saved runs labeled with model id, effort and cost; no free text; local free-text intake behind a flag
+  - [x] 10a. **Public replay** - case picker over saved runs labeled "saved run" with model id, effort and cost; no free text; the public build reads exported JSON, no API or database
+  - [ ] 10b. **Local intake** - local-only free-text intake behind a flag, never in the public build (to be specced)
 - [ ] 11. **README and walkthrough** - results table at the top, 60-second video, résumé bullet filled with real numbers
 
 > TODO (confirm): items 3-6 split KICKOFF's single "decision call plus code-rendered
