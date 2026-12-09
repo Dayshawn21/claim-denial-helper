@@ -174,5 +174,8 @@ def export(review: Review, case: dict) -> ExportResult:
     lines += ["", review["prose"] or ""]
     if review["question"]:
         lines += ["", review["question"]]
-    lines += ["", _deadline_line(review["deadline"])]
+    # A review saved before the no-appeal rule can still hold a computed date; the case
+    # decides, so an export never offers a deadline the remittance rules out.
+    current = case_deadline(case)
+    lines += ["", _deadline_line(current if "no_appeal" in current else review["deadline"])]
     return ExportResult(status="exported", text="\n".join(lines))

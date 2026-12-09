@@ -283,3 +283,15 @@ def test_no_appeal_review_exports_the_no_deadline_line():
     out = export(_approved(_saved(review), case), case)
     assert out["text"].endswith("Redetermination deadline: none, the remittance says the "
                                 "claim has no appeal rights (MA130)")
+
+
+def test_old_saved_review_with_a_date_exports_no_deadline_on_a_no_appeal_remittance():
+    # A review saved before the no-appeal rule still holds the date it computed then.
+    case = _no_appeal_case()
+    saved = _saved(build_review(decided("DEV-A", "correct", ["remit.rarc"], "Fix and resubmit.",
+                                        criterion="CODE.RARC.MA130"), case))
+    saved["deadline"] = {"deadline": "2027-03-22", "steps": ["Deadline: 2027-03-22."]}
+    out = export(_approved(saved, case), case)
+    assert out["text"].endswith("Redetermination deadline: none, the remittance says the "
+                                "claim has no appeal rights (MA130)")
+    assert "2027-03-22" not in out["text"]
