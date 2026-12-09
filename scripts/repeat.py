@@ -5,7 +5,6 @@ Costs real money: always 10 live calls (no shorter round). Run only with approva
 """
 
 import argparse
-import hashlib
 import json
 import sys
 from datetime import datetime, timezone
@@ -15,7 +14,7 @@ from typing import Callable
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from backend.decision import PROMPT_PATH, decide  # noqa: E402
+from backend.decision import decide, prompt_sha256  # noqa: E402
 from backend.decision_context import load_case  # noqa: E402
 from backend.env import load_env  # noqa: E402
 from backend.llm import EFFORTS, call_model  # noqa: E402
@@ -79,7 +78,7 @@ def main(argv: list[str] | None = None, *, call: Callable = call_model,
     passed = not blocked and len(summaries) == len(CASES) and all(
         s["passed"] for s in summaries)
     summary = {"ts": started.isoformat(), "effort": args.effort,
-               "prompt_sha256": hashlib.sha256(PROMPT_PATH.read_bytes()).hexdigest(),
+               "prompt_sha256": prompt_sha256(),
                "runs_per_case": RUNS_REQUIRED, "cases": summaries, "run_paths": run_paths,
                "passed": passed}
     stem = f"{'_'.join(CASES)}-{started.strftime('%Y%m%dT%H%M%SZ')}"

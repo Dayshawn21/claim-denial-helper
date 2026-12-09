@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import datetime
 from pathlib import Path
@@ -117,9 +118,20 @@ def parse_decision(text: str | None, ctx: dict) -> tuple[dict | None, str | None
     return data, None
 
 
+def prompt_text(path: Path = PROMPT_PATH) -> str:
+    """The system prompt as sent: text mode reads CRLF and LF checkouts alike."""
+    return path.read_text(encoding="utf-8")
+
+
+def prompt_sha256(path: Path = PROMPT_PATH) -> str:
+    """Fingerprint of the prompt text sent, the same on every checkout. Saved runs,
+    repeatability summaries and the held-out eval all record this one."""
+    return hashlib.sha256(prompt_text(path).encode("utf-8")).hexdigest()
+
+
 def decision_request(ctx: dict) -> dict:
     """The request the decision call sends; the held-out eval prices it before running."""
-    return {"system": PROMPT_PATH.read_text(encoding="utf-8"),
+    return {"system": prompt_text(),
             "messages": [{"role": "user", "content": json.dumps(ctx["model_input"], indent=1)}],
             "max_tokens": MAX_TOKENS,
             "output_format": {"type": "json_schema", "schema": decision_schema(ctx)}}

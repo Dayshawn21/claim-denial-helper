@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from backend.decision import prompt_sha256
 from backend.llm import CallResult
 from scripts.repeat import main
 
@@ -67,6 +68,7 @@ def test_agreeing_runs_pass_and_save_every_run(tmp_path, capsys):
     assert [c["case_id"] for c in summary["cases"]] == ["DEV-A", "DEV-B"]
     assert all(c["passed"] for c in summary["cases"]) and len(summary["run_paths"]) == 10
     assert summary["cases"][0]["cost_usd"] == 0.05
+    assert summary["prompt_sha256"] == prompt_sha256()
     assert "PASS" in capsys.readouterr().out
 
 

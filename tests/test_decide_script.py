@@ -4,7 +4,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
-from backend.decision import Decision
+from backend.decision import Decision, prompt_sha256
 from backend.env import PROJECT_ROOT
 from scripts.decide import save_run
 
@@ -22,6 +22,7 @@ def test_saved_run_includes_a_json_review(tmp_path):
     assert review["outcome"] == "appeal_draft" and review["check"]["passed"]
     assert review["deadline"]["deadline"] == "2027-01-25"
     assert any("42 days, six weeks" in f["text"] for f in review["facts"])
+    assert json.loads(path.read_text(encoding="utf-8"))["prompt_sha256"] == prompt_sha256()
 
 
 def test_same_second_runs_get_separate_files(tmp_path):

@@ -286,6 +286,7 @@ def _case_dir(tmp_path, drop=(), extra=()):
     (("HO-13",), (), "missing HO-13"),
     ((), ("HO-14",), "unexpected HO-14"),
     (("HO-02",), ("HO-2",), "missing HO-02; unexpected HO-2"),
+    ((), ("EXTRA-01",), "unexpected EXTRA-01"),
 ])
 def test_the_case_set_must_be_exactly_ho_01_to_ho_13(paths, tmp_path, drop, extra, named):
     fake = FakeCall()
@@ -293,6 +294,11 @@ def test_the_case_set_must_be_exactly_ho_01_to_ho_13(paths, tmp_path, drop, extr
                       **paths)
     assert fake.n == 0 and not paths["marker_path"].exists()
     assert out["refused"][-1].endswith(named + ".")
+
+
+def test_the_eval_uses_the_shared_prompt_fingerprint():
+    from backend import decision
+    assert he.prompt_sha256() == decision.prompt_sha256()
 
 
 def test_the_committed_case_set_is_complete():

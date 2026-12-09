@@ -3,7 +3,6 @@ against the case's label, and write the markdown results table."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 from datetime import datetime
@@ -12,7 +11,7 @@ from pathlib import Path
 from typing import Callable
 
 from backend import call_log
-from backend.decision import MAX_TOKENS, PROMPT_PATH, decide, decision_request, policy_gap
+from backend.decision import MAX_TOKENS, decide, decision_request, policy_gap, prompt_sha256
 from backend.decision_context import CASE_DIRS, build_context, load_case, load_codes, load_policy
 from backend.env import PROJECT_ROOT
 from backend.llm import MODEL, _request_bytes
@@ -104,10 +103,6 @@ def render_markdown(results: list[dict], meta: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def prompt_sha256() -> str:
-    return hashlib.sha256(PROMPT_PATH.read_bytes()).hexdigest()
-
-
 def _repeatability_passed(repeat_dir: Path, sha: str) -> bool:
     for path in sorted(repeat_dir.glob("*.json")):
         try:
@@ -121,7 +116,7 @@ def _repeatability_passed(repeat_dir: Path, sha: str) -> bool:
 
 
 def case_set_problem(case_dir: Path = CASE_DIRS["heldout"]) -> str | None:
-    found = {p.stem for p in case_dir.glob("HO-*.json")}
+    found = {p.stem for p in case_dir.glob("*.json")}
     missing = sorted(set(HELDOUT_IDS) - found)
     unexpected = sorted(found - set(HELDOUT_IDS))
     if not missing and not unexpected:
