@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claim Denial Helper Walkthroughs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@600;700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* One page for every narrated walkthrough (narrate skill, combine.py), in the project's
+   own world (DESIGN.md): the form-green rail as a top bar holding the picker; the
+   chosen walkthrough runs unchanged below it on the cool ground. */
+:root{color-scheme:light;--green:#17463f;--green-2:#1f5a51;--rail:#d5e4df;--rail-2:#a9c4bb;--ground:#f2f4f3;--paper:#fff;--ink:#1c1d21;--canary:#f2d766;
+  --sans:"Public Sans",system-ui,"Segoe UI",sans-serif;--cap:"Archivo Narrow","Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--ground);color:var(--ink);font:15px/1.5 var(--sans)}
+body{display:flex;flex-direction:column}
+::selection{background:var(--canary);color:var(--ink)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1.5rem;padding:.7rem clamp(1rem,4vw,3rem);background:var(--green);color:var(--rail)}
+.brand{display:flex;align-items:baseline;gap:.6rem;margin:0;font-weight:400}
+.brand b{font:700 1.2rem/1 var(--cap);color:#fff;letter-spacing:.01em}
+.brand span{font-size:.85rem;color:var(--rail-2)}
+.pick{display:flex;align-items:center;gap:.4rem;flex:1 1 26rem;max-width:40rem;min-width:0}
+label{font:600 .74rem/1 var(--cap);letter-spacing:.08em;text-transform:uppercase;color:var(--rail);margin-right:.2rem}
+select,button{font:600 .9rem/1 var(--sans);color:var(--ink);background:var(--paper);border:1px solid var(--paper);border-radius:4px;min-height:38px;cursor:pointer;transition:background-color .12s,border-color .12s}
+select{flex:1 1 0;width:0;min-width:0;padding:0 .6rem;text-overflow:ellipsis}
+button{flex:none;display:inline-grid;place-items:center;width:38px;padding:0;background:var(--green-2);border-color:var(--green-2);color:#fff}
+button:hover{background:#27695f;border-color:#27695f}
+button svg{width:14px;height:14px;fill:currentColor}
+select:focus-visible,button:focus-visible{outline:2px solid var(--canary);outline-offset:2px}
+.count{margin-left:auto;font:600 .74rem/1 var(--cap);letter-spacing:.08em;text-transform:uppercase;color:var(--rail-2);font-variant-numeric:tabular-nums}
+iframe{flex:1;width:100%;border:0;display:block;background:var(--ground)}
+@media(max-width:640px){.brand span{display:none}.count{display:none}.pick{flex-basis:100%;max-width:none}}
+</style>
+</head>
+<body>
+<header>
+  <p class="brand"><b>Claim Denial Helper</b><span>Walkthroughs</span></p>
+  <div class="pick">
+    <label for="pick">Feature</label>
+    <button id="prev" type="button" aria-label="Previous walkthrough"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5 5 8l5.5 5.5-1.4 1.4L2.2 8l6.9-6.9z"/></svg></button>
+    <select id="pick">/*OPTIONS*/</select>
+    <button id="next" type="button" aria-label="Next walkthrough"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5 11 8l-5.5 5.5 1.4 1.4L13.8 8 6.9 1.1z"/></svg></button>
+  </div>
+  <span class="count" id="count"></span>
+</header>
+<iframe id="view" title="Narrated walkthrough"></iframe>
+<script>
+{
+const P=/*PAGES*/;
+const pick=document.getElementById("pick"),view=document.getElementById("view"),count=document.getElementById("count");
+const keys=[...pick.options].map(o=>o.value);
+function stopSpeech(){try{view.contentWindow&&view.contentWindow.speechSynthesis&&view.contentWindow.speechSynthesis.cancel()}catch(e){}}
+function show(k){
+  if(!Object.hasOwn(P,k))k="__FIRST__";
+  stopSpeech();
+  pick.value=k;
+  view.srcdoc=P[k];
+  view.title=pick.selectedOptions[0].textContent+", narrated walkthrough";
+  count.textContent=(keys.indexOf(k)+1)+" of __COUNT__";
+  try{localStorage.setItem("narrate-combined",k)}catch(e){}
+  if(location.hash.slice(1)!==k)history.replaceState(null,"","#"+k);
+}
+function step(d){const i=keys.indexOf(pick.value);show(keys[(i+d+keys.length)%keys.length])}
+pick.addEventListener("change",()=>show(pick.value));
+document.getElementById("prev").addEventListener("click",()=>step(-1));
+document.getElementById("next").addEventListener("click",()=>step(1));
+window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(k&&k!==pick.value)show(k)});
+let start=location.hash.slice(1);
+if(!Object.hasOwn(P,start)){try{start=localStorage.getItem("narrate-combined")||""}catch(e){start=""}}
+show(start);
+}
+</script>
+</body>
+</html>
