@@ -53,7 +53,7 @@ const pick=document.getElementById("pick"),view=document.getElementById("view"),
 const keys=[...pick.options].map(o=>o.value);
 function stopSpeech(){try{view.contentWindow&&view.contentWindow.speechSynthesis&&view.contentWindow.speechSynthesis.cancel()}catch(e){}}
 function show(k){
-  if(!(k in P))k="__FIRST__";
+  if(!Object.hasOwn(P,k))k="__FIRST__";
   stopSpeech();
   pick.value=k;
   view.srcdoc=P[k];
@@ -68,7 +68,7 @@ document.getElementById("prev").addEventListener("click",()=>step(-1));
 document.getElementById("next").addEventListener("click",()=>step(1));
 window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(k&&k!==pick.value)show(k)});
 let start=location.hash.slice(1);
-if(!(start in P)){try{start=localStorage.getItem("narrate-combined")||""}catch(e){start=""}}
+if(!Object.hasOwn(P,start)){try{start=localStorage.getItem("narrate-combined")||""}catch(e){start=""}}
 show(start);
 }
 </script>
