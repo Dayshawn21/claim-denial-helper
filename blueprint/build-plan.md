@@ -19,7 +19,7 @@ item. Do not renumber completed features.
 - [x] 10. **Public replay** - case picker over saved runs labeled with model id, effort and cost; no free text; local free-text intake behind a flag
   - [x] 10a. **Public replay** - case picker over saved runs labeled "saved run" with model id, effort and cost; no free text; the public build reads exported JSON, no API or database
   - [x] 10b. **Local intake** - local-only free-text intake behind a flag, never in the public build (to be specced)
-- [ ] 11. **README and walkthrough** - results table at the top, 60-second video, résumé bullet filled with real numbers
+- [x] 11. **README and walkthrough** - results table at the top, 60-second video, résumé bullet filled with real numbers
 
 > TODO (confirm): items 3-6 split KICKOFF's single "decision call plus code-rendered
 > facts" step into four slices, and item 7 is new (KICKOFF names the stack but no step for it).
