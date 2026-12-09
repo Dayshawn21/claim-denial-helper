@@ -9777,7 +9777,7 @@
     ],
     "outcome": "documentation_question",
     "prose": "The claim appears coded correctly, and the record documents the diagnosis, exam, concordant imaging, baseline scales, failed physical therapy, image guidance and a home exercise program. However, the pain onset date comes from an intake note dated before that onset, so the record cannot reliably establish how long the pain lasted before the injection. Obtain a source document that clearly records when the radicular pain began, such as a corrected or later clinic note. Then appeal on the pain duration requirement.",
-    "question": "Please provide documentation of Pain onset date for L39240.CI.1.c: Pain for at least 4 weeks, plus 4 weeks of failed conservative care or documented intolerance of it.",
+    "question": "Already on file: Pain onset date. Please provide any additional documentation for L39240.CI.1.c: Pain for at least 4 weeks, plus 4 weeks of failed conservative care or documented intolerance of it.",
     "reason": null,
     "status": "draft"
    },
@@ -10161,7 +10161,7 @@
     ],
     "outcome": "documentation_question",
     "prose": "The claim is coded correctly, and the diagnosis, exam, imaging, baseline scales, image guidance, level count and rehabilitation requirements are all documented. Pain duration also meets the policy. However, the only documented conservative care is a course of physical therapy that is shorter than the required period of failed noninvasive care, and the record does not document intolerance of conservative care. Obtain records of any additional conservative care, or documentation that the patient could not tolerate it, before deciding whether to appeal.",
-    "question": "Please provide documentation of Noninvasive conservative care for L39240.CI.1.c: Pain for at least 4 weeks, plus 4 weeks of failed conservative care or documented intolerance of it.",
+    "question": "Already on file: Noninvasive conservative care. Please provide any additional documentation for L39240.CI.1.c: Pain for at least 4 weeks, plus 4 weeks of failed conservative care or documented intolerance of it.",
     "reason": null,
     "status": "draft"
    },
@@ -10544,7 +10544,7 @@
     ],
     "outcome": "documentation_question",
     "prose": "This injection is a repeat ESI, because the record shows an earlier session in the same region within the past year. The record does not say how the patient responded to that first injection. The follow-up note only says the pain is back, and it gives no improvement measured on the same scale as baseline. Before appealing, obtain documentation of the response to the prior injection, or a documented rationale for repeating it if the patient did not respond.",
-    "question": "Please provide documentation of Prior ESI sessions in this region, past 12 months for L39240.CI.6: Repeat ESI needs the first injection to have given either a minimum of consistent 50% improvement in pain for at least 3 months or at least 50% consistent improvement in the ability to perform previously painful movements and ADLs, measured against baseline on the same scale; or, if the patient did not respond well to the first injection, a repeat after 14 days, using a different approach, level or medication if appropriate, with the rationale and medical necessity for the second ESI documented.",
+    "question": "Already on file: Prior ESI sessions in this region, past 12 months. Please provide any additional documentation for L39240.CI.6: Repeat ESI needs the first injection to have given either a minimum of consistent 50% improvement in pain for at least 3 months or at least 50% consistent improvement in the ability to perform previously painful movements and ADLs, measured against baseline on the same scale; or, if the patient did not respond well to the first injection, a repeat after 14 days, using a different approach, level or medication if appropriate, with the rationale and medical necessity for the second ESI documented.",
     "reason": null,
     "status": "draft"
    },
@@ -10660,7 +10660,7 @@
     ],
     "outcome": "documentation_question",
     "prose": "The reason code on this remittance is not in the code table, so we cannot tell which coverage or coding rule the denial is based on. The claim coding and the medical record appear to support the injection, so there is no clear claim error to correct. Contact the Medicare contractor to confirm what the reason code means. Then decide whether to appeal or correct.",
-    "question": "Please provide documentation of Claim adjustment reason code",
+    "question": "Claim adjustment reason code P99 is not in the code table. Please confirm with the Medicare contractor what it means before deciding to appeal or correct.",
     "reason": null,
     "status": "draft"
    },
@@ -11175,7 +11175,7 @@
     ],
     "outcome": "documentation_question",
     "prose": "The claim is coded correctly, and the record documents the diagnosis, exam, concordant imaging, baseline scales, image guidance and home exercise. Physical therapy and anti-inflammatory medication ran long enough, but the record does not say whether the patient failed to respond to them or could not tolerate them, and the policy requires one of those. Get documentation of the conservative care outcome, such as the PT discharge assessment or a clinic note recording the lack of response, before you appeal.",
-    "question": "Please provide documentation of Noninvasive conservative care for L39240.CI.1.c: Pain for at least 4 weeks, plus 4 weeks of failed conservative care or documented intolerance of it.",
+    "question": "Already on file: Noninvasive conservative care. Please provide any additional documentation for L39240.CI.1.c: Pain for at least 4 weeks, plus 4 weeks of failed conservative care or documented intolerance of it.",
     "reason": null,
     "status": "draft"
    },

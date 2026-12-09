@@ -76,13 +76,52 @@ def case_deadline(case: dict) -> dict:
                                     _documented_date(fields, "remit.documented_receipt_date"))
 
 
-def _question(case: dict, criterion: dict | None, field_ids: list[str]) -> str:
+def _labels(fields: dict, field_ids: list[str]) -> str:
+    return ", ".join(fields[fid]["label"] for fid in field_ids)
+
+
+def _unknown_codes(fields: dict, field_id: str, table: dict) -> list[str]:
+    value = fields[field_id].get("value")
+    listed = value if isinstance(value, list) else [value]
+    return [c for c in listed if isinstance(c, str) and c not in table]
+
+
+def documentation_question(case: dict, criterion: dict | None, field_ids: list[str],
+                           codes: dict) -> str:
+    """The question a `gather` review asks, written by code from labels, cited codes and
+    the criterion only. It asks for the cited fields that are missing. When every cited
+    field is documented it never asks for them again: a cited remit code that is not in
+    `codes` is to be confirmed with the contractor, and other fields already on file
+    are named as such."""
     fields = case_fields(case)
+    target = f" for {criterion['criterion_id']}: {criterion['summary']}" if criterion else ""
     missing = [fid for fid in field_ids
                if not fields[fid].get("documented") or fields[fid].get("value") is None]
-    labels = ", ".join(fields[fid]["label"] for fid in (missing or field_ids))
-    target = f" for {criterion['criterion_id']}: {criterion['summary']}" if criterion else ""
-    return f"Please provide documentation of {labels}{target}"
+    if missing:
+        return f"Please provide documentation of {_labels(fields, missing)}{target}"
+    sentences, on_file, unknown_total = [], [], 0
+    for fid in field_ids:
+        table = codes.get({"remit.carc": "carc", "remit.rarc": "rarc"}.get(fid, ""))
+        unknown = _unknown_codes(fields, fid, table) if table is not None else []
+        if not unknown:
+            on_file.append(fid)
+            continue
+        unknown_total += len(unknown)
+        verb = "is" if len(unknown) == 1 else "are"
+        sentences.append(f"{fields[fid]['label']} {', '.join(unknown)} {verb} not in the "
+                         "code table.")
+    if sentences:
+        meaning = "it means" if unknown_total == 1 else "they mean"
+        sentences.append(f"Please confirm with the Medicare contractor what {meaning} "
+                         "before deciding to appeal or correct.")
+    if on_file:
+        sentences.append(f"Already on file: {_labels(fields, on_file)}.")
+        if criterion:
+            sentences.append(f"Please provide any additional documentation{target}")
+        elif not unknown_total:
+            sentences.append("Please clarify what is still needed before deciding to appeal "
+                             "or correct.")
+    return " ".join(sentences)
 
 
 def _texts(review: Review) -> dict[str, str]:
@@ -93,7 +132,7 @@ def _texts(review: Review) -> dict[str, str]:
     return texts
 
 
-def _recheck(review: Review, case: dict, criterion: dict | None) -> CheckResult:
+def recheck(review: Review, case: dict, criterion: dict | None) -> CheckResult:
     allowed = allowed_values(case, criterion, review["field_ids"])
     return check(_texts(review), allowed)
 
@@ -122,8 +161,9 @@ def build_review(decision: Decision, case: dict, *, policy: list[dict] | None = 
     criterion = find_criterion(decision["criterion_id"], policy, codes)
     review["facts"] = render_facts(case, criterion, review["field_ids"])
     if decision["action"] == "gather":
-        review["question"] = _question(case, criterion, review["field_ids"])
-    review["check"] = _recheck(review, case, criterion)
+        review["question"] = documentation_question(
+            case, criterion, review["field_ids"], codes if codes is not None else load_codes())
+    review["check"] = recheck(review, case, criterion)
     if review["check"]["passed"]:
         review.update(status="draft", outcome=OUTCOME_BY_ACTION[decision["action"]])
     else:
@@ -141,7 +181,7 @@ def approve(review: Review, case: dict, *, facts: list[str], prose: str) -> Revi
     edited_facts = [Fact(ref=refs[i] if i < len(refs) else "added", text=text)
                     for i, text in enumerate(facts)]
     edited = Review(**{**review, "facts": edited_facts, "prose": prose})
-    result = _recheck(edited, case, find_criterion(edited["criterion_id"]))
+    result = recheck(edited, case, find_criterion(edited["criterion_id"]))
     if not result["passed"]:
         return Review(**{**review, "status": "blocked", "check": result,
                          "reason": "The edits contain values that are not among the cited facts."})
@@ -166,7 +206,7 @@ def _deadline_line(deadline: dict) -> str:
 def export(review: Review, case: dict) -> ExportResult:
     if review["status"] != "approved":
         return ExportResult(status="refused", reason="Only an approved review can be exported.")
-    result = _recheck(review, case, find_criterion(review["criterion_id"]))
+    result = recheck(review, case, find_criterion(review["criterion_id"]))
     if not result["passed"]:
         return ExportResult(status="blocked", check=result)
     lines = [f"Recommended action: {review['action']}", ""]

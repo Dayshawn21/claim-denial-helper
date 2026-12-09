@@ -120,6 +120,58 @@ def test_stored_review_on_a_no_appeal_remittance_shows_no_deadline():
     assert review["deadline"] == {"no_appeal": ["MA130"]}
 
 
+def _stored_question_review(question="Please provide documentation of Noninvasive "
+                                     "conservative care"):
+    # A review saved before the question rule: DEV-A documents conservative care.
+    return {"outcome": "documentation_question", "status": "draft", "action": "gather",
+            "criterion_id": "L39240.CI.1.c", "field_ids": ["rec.conservative_care"],
+            "facts": [{"ref": "rec.conservative_care", "text": "Conservative care: on file."}],
+            "prose": "The record may not show enough failed care.", "question": question,
+            "check": {"passed": True, "mismatches": []}}
+
+
+def test_stored_documentation_question_is_recomputed_with_its_check():
+    stored = _stored_question_review()
+    review, source = api.run_review({**correction_run(), "review": stored},
+                                    load_case("DEV-A"), in_effect("DEV-A"), CODES)
+    assert source == "stored"
+    assert review["question"].startswith("Already on file: Noninvasive conservative care. "
+                                         "Please provide any additional documentation for "
+                                         "L39240.CI.1.c")
+    assert review["check"] == {"passed": True, "mismatches": []}
+    assert {k: review[k] for k in ("facts", "prose", "outcome", "status")} == {
+        k: stored[k] for k in ("facts", "prose", "outcome", "status")}
+    assert stored["question"].startswith("Please provide documentation")  # not written back
+
+
+def test_stored_question_with_an_unknown_criterion_stays_as_saved():
+    stored = {**_stored_question_review(), "criterion_id": "L39240.NOPE"}
+    review, _ = api.run_review({**correction_run(), "review": stored},
+                               load_case("DEV-A"), in_effect("DEV-A"), CODES)
+    assert review["question"] == stored["question"] and review["check"] == stored["check"]
+
+
+def test_blocked_review_keeps_its_failed_check_and_question():
+    # A rejected edit leaves status "blocked" and a failed check; refreshing the question
+    # must not replace that check with a passing one.
+    failed = {"passed": False,
+              "mismatches": [{"where": "prose", "kind": "duration", "text": "8 weeks"}]}
+    stored = {**_stored_question_review(), "status": "blocked", "check": failed}
+    review, _ = api.run_review({**correction_run(), "review": stored},
+                               load_case("DEV-A"), in_effect("DEV-A"), CODES)
+    assert review["status"] == "blocked" and review["check"] == failed
+    assert review["question"] == stored["question"]
+
+
+def test_stored_appeal_draft_changes_only_in_its_deadline():
+    stored = {"outcome": "appeal_draft", "status": "draft", "question": None,
+              "check": {"passed": True, "mismatches": []}, "deadline": {"missing": ["x"]}}
+    review, _ = api.run_review({**correction_run(), "review": stored},
+                               load_case("DEV-A"), in_effect("DEV-A"), CODES)
+    assert review == {**stored, "deadline": review["deadline"]}
+    assert review["deadline"]["deadline"] == date(2027, 1, 25)
+
+
 def test_decision_saved_before_review_is_rebuilt():
     doc = {**feature4_run(), "prose": "The record does not document conservative care."}
     review, source = api.run_review(doc, load_case("DEV-B"), in_effect("DEV-B"), CODES)
