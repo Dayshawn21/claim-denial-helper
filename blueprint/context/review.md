@@ -1,24 +1,23 @@
 # Independent Review
 
 **Status:** passed
-**Target commit:** 39d77a30a56642c8f132ec611089ef19b833f2ce
+**Target commit:** 092a701e9a5a932c95ca37938cbabf2fa0bb52d1
 **Base commit:** f6d150f9fbc07f5ff4a15ec531d2d224fdad0887
 **Base ref:** origin/master
-**Spec hash:** 5073f5dcc28c767bc05d93989c3961873be117dad5b2307447d8fb1a76cdc5a9
+**Spec hash:** f9436b0792b5f0e99a59f4f2db89529ad6144d6bf798be43ff1409477d82125d
 **Prepared by:** claude
 **Builder model:** claude-opus-5-5
 **Requested reviewer:** claude
 **Requested model:** claude-opus-5-5
 **Requested execution:** automatic
-**Requested at:** 2026-12-08T22:11:45Z
+**Requested at:** 2026-12-09T00:21:34Z
 **Workflow:** regular
 **Check required:** no
-
 **Reviewer adapter:** claude
 **Reviewer model:** claude-opus-5-5
 **Reviewer context:** fresh subagent
 **Actual execution:** automatic
-**Reviewed at:** 2026-12-08T22:15:46Z
+**Reviewed at:** 2026-12-09T00:24:00Z
 **Scope:** current
 **Lenses:** quality, security, performance, tests
 **Verdict:** passed
@@ -26,41 +25,35 @@
 
 ## Handoff
 
-Review the active spec and the complete `f6d150f9fbc07f5ff4a15ec531d2d224fdad0887..39d77a30a56642c8f132ec611089ef19b833f2ce` delta in a fresh
+Review the active spec and the complete `f6d150f9fbc07f5ff4a15ec531d2d224fdad0887..092a701e9a5a932c95ca37938cbabf2fa0bb52d1` delta in a fresh
 session or isolated subagent without the builder conversation. Run all Audit lenses from scratch.
 Run Check when required above. Do not edit product code, accept findings, or
 reuse the existing findings as the review scope.
 
 ## Commands
 
-- `.venv/Scripts/python -m pytest`: pass (399 passed, 21 skipped; the live held-out test is skipped; `var/model_calls.jsonl` sha256 unchanged before and after; no `HO-*` run in `var/runs/`, no `eval/` written)
+- `git rev-parse HEAD`, `git merge-base origin/master HEAD`, `sha256sum blueprint/context/current-feature.md`, `git status --porcelain --untracked-files=all`: pass (target, base and spec hash match; only review.md differed)
+- `.venv/Scripts/python -m pytest`: pass (407 passed, 21 skipped; the live held-out test is among the skips; no model call, call log unchanged, no `HO-*` run, marker or `eval/` created)
 - `npm --prefix frontend test`: pass (5 of 5)
-- `npm --prefix frontend run lint`: pass
-- `npm --prefix frontend run build`: pass
-- `.venv/Scripts/python -m pytest tests/test_decide_script.py` started from a folder outside the project: fail (1 failed, 3 passed; evidence for F-42, no call possible)
 
 ## Evidence
 
-- Freshness: HEAD = target 39d77a3; `git merge-base 39d77a3 origin/master` = f6d150f; spec sha256 matches; only `blueprint/context/review.md` differed from the target before this review.
-- Reviewed the full f6d150f..39d77a3 delta: `backend/heldout_eval.py`, `backend/decision.py`, `backend/decision_context.py`, `backend/call_log.py`, `scripts/decide.py`, `tests/conftest.py`, `tests/test_heldout_eval.py`, `tests/test_heldout_live.py`, `tests/test_decide_script.py`, `tests/test_decision.py`, `tests/test_decision_context.py`, `AGENTS.md`, the spec; plus callers and contracts `backend/llm.py`, `backend/pricing.py`, `backend/repeatability.py`, `backend/review.py`, `backend/db.py`, `scripts/repeat.py`.
-- Paid-call safety: the live test skips without `--run-heldout-eval`; every offline `run_eval` test passes a fake `call` and temp runs, results, repeatability and log paths; `scripts/decide.py HO-01` still refuses (`load_case` default split `dev`) before any call.
-- Run-once: preflight refuses on an existing results file or any saved `HO-*.json` run before any call; each run is saved (exclusive create) right after its call; the results file is written with `open("x")`.
-- Spend cap: `max_call_cost` is linear in bytes and tokens, so `check_cap` over summed request bytes and `MAX_TOKENS * n` equals the sum of the per-call reservations `llm.py` makes; with that sum under the cap no later per-call check can block (each call costs at most its reservation). The unset-cap, unreadable-log and unpriced-call refusals reuse `check_cap`.
-- Label isolation: the model input comes only from `build_context` (case id, fields, remit codes, derived values, policy); an offline check over all 13 held-out cases found no label, note or title text in it.
-- Scoring and markdown match spec step 2 (independent counts, null criterion equality, subset field check, no-decision misses both); table cells collapse whitespace and escape `|`; action and criterion values are schema-constrained and validated before scoring.
-- `build_review` (run by `save_run` after each paid call) was exercised offline on 1,936 valid decisions across the 13 held-out cases with no exception, so a crash between a paid call and its saved run is not expected.
-- The real repeatability summary in `var/repeatability/` has `passed: true`, effort `high` and the current prompt sha256, so preflight check 3 can pass.
+- Reviewed all 15 files in f6d150f..092a701: backend/heldout_eval.py, decision.py, decision_context.py, call_log.py, scripts/decide.py, tests (conftest, test_heldout_eval, test_heldout_live, test_decision*, test_decide_script), AGENTS.md, spec and ledger; followed callers into backend/llm.py, pricing.py, db.py and scripts/repeat.py.
+- Cap arithmetic: preflight sums the 13 per-call worst cases with the same `_request_bytes`, `MAX_TOKENS` and linear `max_call_cost` that `llm.py` reserves, so with actual cost <= worst case no later per-call check can block; unpriced and unreadable logs refuse via `check_cap`.
+- Held-out isolation: `scripts/decide.py` and `scripts/repeat.py` still use the default `dev` split; held-out model input is tested to carry no label or note; the live test is skipped without `--run-heldout-eval`.
+- Run-once guards: marker (exclusive create before the first call), results file (`open("x")`), saved `HO-*` runs, exact HO-01..HO-13 set, repeatability prompt/effort match; each refusal is tested to make no call.
+- Saved held-out runs use the existing `save_run` shape; `db.seed` loads held-out cases, so `import_runs` accepts them.
 
 ## Findings
 
-- F-42 [P3] open: the held-out refusal subprocess test depends on the working directory (tests/test_decide_script.py:59).
+- F-42, F-43, F-44, F-45 closed (fixes verified against 092a701).
+- F-46 [P3] open: backend/heldout_eval.py imports `save_run` from `scripts.decide` (layer inversion; non-blocking).
 
 ## Remaining risk
 
-- Check was not required and was not run.
-- The live run itself was not performed or reviewed; its results file needs its own checkpoint and fresh review, as the spec says.
-- If one eval call came back with a response model that has no price, `check_cap` would block every later call (unknown cost today) and the eval would stop partway; preflight check 2 would then refuse a rerun. The 2026-12-08 repeatability calls were priced, so this is not expected.
-- Two eval processes started at the same moment could both pass preflight; the second would fail only at the exclusive results write, after paying. Single-user, one-command use makes this unlikely.
-- An exception or interrupt between a paid call and its `save_run` would leave no saved run for that case, so preflight would allow a rerun of the cases not saved.
-- The per-call worst case assumes input tokens never exceed request bytes (existing `llm.py` design, not changed here).
-- Database-backed tests were skipped (`CDH_TEST_DATABASE_URL` not set); the delta does not change database code.
+- `npm --prefix frontend run lint` and `npm --prefix frontend run build` were not run (frontend untouched by this delta); Check was not required and was not run.
+- The live run itself is unreviewed: the "After review" step writes `eval/heldout-results.md` and needs its own checkpoint and fresh review, as the spec states.
+- `run_eval(case_dir=...)` changes only the case-set check; pricing and the run loop always read data/cases/heldout/. It is a test seam with no production caller.
+- A `blocked_by_cap` from the call-log lock being busy (another model call running) would stop the one-time eval partway, and preflight then refuses a rerun by design; avoid running other model calls during the eval.
+- The byte-count bound on input tokens and the absence of prompt caching are pre-existing `llm.py` assumptions the cap preflight relies on.
+- F-41 [P3] remains `fixed` from earlier work outside this delta; it does not block.

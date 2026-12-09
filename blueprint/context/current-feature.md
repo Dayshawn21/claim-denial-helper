@@ -3,7 +3,7 @@
 **From build-plan:** feature 9
 **Build attempt:** 1
 **Branch:** feature/held-out-eval
-**Status:** verified (steps 1-4 by /check on 2026-12-08; the live run comes after independent review)
+**Status:** verified (steps 1-4 by /check on 2026-12-08; live run done 2026-12-09)
 
 ## Goal
 
@@ -139,6 +139,21 @@ review before `/complete`.
   Done when: the results file exists with 13 rows, both counts and the misses
   list; the 13 saved runs are in `var/runs/`; the cost in the header matches the
   call log entries for those calls.
+
+**Ran once on 2026-12-09 (UTC), approved by the user; the cap is back at $5.**
+Expected action chosen 12 of 13; expected evidence cited 9 of 13; cost $0.4879,
+equal to the 13 matching call-log entries. The results file has 13 rows, both
+counts and four miss lines; the 13 runs are in `var/runs/`, and
+`var/heldout-eval.started` stays so the eval cannot run again.
+
+- **HO-03 data problem (recorded, not fixed):** in `data/cases/heldout/HO-03.json`,
+  `rec.pain.onset_date` is 2026-07-20 but its source, the spine clinic intake
+  note, is dated 2026-07-01. The model chose gather and named that conflict. The
+  case and its score stay as they are: held-out cases are never edited, and the
+  result is not rescored.
+- **Evidence misses on the three correct cases (HO-10, HO-11, HO-12):** action and
+  criterion matched, but each cited only the claim field to correct and not the
+  supporting field the label expects. This is reported, not tuned against.
 
 ## Files / areas
 

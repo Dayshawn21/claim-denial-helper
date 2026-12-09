@@ -63,34 +63,42 @@
 **Suggested fix:** In coding-standards.md, replace the "No frontend unit tests" sentence with the Node test runner for pure helpers in `frontend/lib/*.test.mjs`, and amend the structured-results rule to include reversed dates reported as not computable (`{"reversed": [...]}`) when a raise would discard a paid run. No current requirement is lost.
 **Resolution:** Fixed 2026-12-08: coding-standards.md now names the Node test runner for pure helpers in `frontend/lib/*.test.mjs` (`npm --prefix frontend test`), and the structured-results rule now covers dates that run backwards, reported as `{"reversed": [...]}` rather than raised so a paid run is kept. Documentation only; no code changed.
 
-### F-42 [P3] fixed - The held-out refusal test only passes when pytest runs from the project root
+### F-42 [P3] closed - The held-out refusal test only passes when pytest runs from the project root
 
 **File:** tests/test_decide_script.py:59
 **Found:** 2026-12-08 by /audit (scope: current; lens: tests; independent review)
 **Why it matters:** `test_the_script_refuses_a_held_out_case_without_a_call` starts `python scripts/decide.py HO-01` with a relative script path and no `cwd`, so it resolves against the directory pytest was started from. Run from anywhere else (for example `.venv/Scripts/python -m pytest "<project>/tests/test_decide_script.py"` from another folder) the child exits 2 with "can't open file" and the `not a dev case` assertion fails. It fails safe (no call is possible), but the Verify command depends on the working directory, and the test would report a false failure instead of proving the refusal.
 **Suggested fix:** Build the path from the project root (`ROOT / "scripts" / "decide.py"`, with `ROOT` from `backend.env.PROJECT_ROOT`) and pass `cwd=ROOT` to `subprocess.run`. No current requirement is lost.
-**Resolution:** Fixed 2026-12-08 by /implement: the test builds the script path from `PROJECT_ROOT` and passes `cwd=PROJECT_ROOT`; it passes when pytest starts outside the project. Awaits re-review.
+**Resolution:** Fixed 2026-12-08 by /implement: the test builds the script path from `PROJECT_ROOT` and passes `cwd=PROJECT_ROOT`; it passes when pytest starts outside the project. Closed 2026-12-09 by independent review (fresh subagent, claude-opus-5-5) of f6d150f..092a701: tests/test_decide_script.py:55-63 builds the script path from `PROJECT_ROOT` and passes `cwd=PROJECT_ROOT`; the empty key, empty cap and temp call log mean a regression still cannot spend. No new defect.
 
-### F-43 [P1] fixed - A paid held-out call could run twice
+### F-43 [P1] closed - A paid held-out call could run twice
 
 **File:** backend/heldout_eval.py:216
 **Found:** 2026-12-08 by user-supplied review of the uncommitted feature/held-out-eval changes
 **Why it matters:** Preflight looked only for saved runs, which appear after the model responds. A process stopped after the provider accepted HO-01 but before `save_run` finished would pass preflight on restart and pay for HO-01 again; two simultaneous launches could both pass preflight.
 **Suggested fix:** Atomically create a persistent run-start marker after preflight and before the first request.
-**Resolution:** Fixed 2026-12-08 by /implement: `claim_start` creates `var/heldout-eval.started` with exclusive create before the first call, preflight refuses while it exists, and a launch that loses the race refuses without a call. Tests cover the marker existing at the first request, a restart after an interrupted call, and a second launch. Awaits re-review.
+**Resolution:** Fixed 2026-12-08 by /implement: `claim_start` creates `var/heldout-eval.started` with exclusive create before the first call, preflight refuses while it exists, and a launch that loses the race refuses without a call. Tests cover the marker existing at the first request, a restart after an interrupted call, and a second launch. Closed 2026-12-09 by independent review (fresh subagent, claude-opus-5-5) of f6d150f..092a701: `preflight` refuses while `var/heldout-eval.started` exists (heldout_eval.py:173) and `claim_start` (194-202) creates it with `open("x")` after preflight and before the first `decide`, so a restart or a launch that loses the race makes no call. Tests at tests/test_heldout_eval.py:244-271 exercise all three paths. No new defect.
 
-### F-44 [P2] fixed - A missing held-out case silently changed the denominator
+### F-44 [P2] closed - A missing held-out case silently changed the denominator
 
 **File:** backend/heldout_eval.py:24
 **Found:** 2026-12-08 by user-supplied review of the uncommitted feature/held-out-eval changes
 **Why it matters:** `HELDOUT_IDS` came from whatever `HO-*.json` files existed, so a missing HO-13 would spend 12 calls, score out of 12, and then block a corrected run.
 **Suggested fix:** Validate the discovered ids against exactly HO-01..HO-13 before any call and name missing or unexpected ids.
-**Resolution:** Fixed 2026-12-08 by /implement: `HELDOUT_IDS` is the fixed list HO-01..HO-13 and preflight's `case_set_problem` refuses, naming missing and unexpected ids, before pricing the cap or creating the marker. Awaits re-review.
+**Resolution:** Fixed 2026-12-08 by /implement: `HELDOUT_IDS` is the fixed list HO-01..HO-13 and preflight's `case_set_problem` refuses, naming missing and unexpected ids, before pricing the cap or creating the marker. Closed 2026-12-09 by independent review (fresh subagent, claude-opus-5-5) of f6d150f..092a701: `HELDOUT_IDS` is fixed at heldout_eval.py:24, the run loop iterates it, and `case_set_problem` (123-135) returns before `_cap_problem` and before `claim_start`; tests at tests/test_heldout_eval.py:285-299 cover missing, unexpected and look-alike ids and the committed set. No new defect.
 
-### F-45 [P2] fixed - A call-log override applied only to preflight
+### F-45 [P2] closed - A call-log override applied only to preflight
 
 **File:** backend/heldout_eval.py:229
 **Found:** 2026-12-08 by user-supplied review of the uncommitted feature/held-out-eval changes
 **Why it matters:** `run_eval(log_path=...)` priced the run against the supplied log, but `decide` called `call_model` with its default log, so the run could pass preflight and still be blocked partway.
 **Suggested fix:** Pass the same log path to every model call, with an offline test.
-**Resolution:** Fixed 2026-12-08 by /implement: `run_eval` binds `log_path` into the call. An offline test drives the real `call_model` with a fake client while the default log has spent the cap; all 13 calls complete and are logged only in the supplied log (the test fails when the binding is removed). Awaits re-review.
+**Resolution:** Fixed 2026-12-08 by /implement: `run_eval` binds `log_path` into the call. An offline test drives the real `call_model` with a fake client while the default log has spent the cap; all 13 calls complete and are logged only in the supplied log (the test fails when the binding is removed). Closed 2026-12-09 by independent review (fresh subagent, claude-opus-5-5) of f6d150f..092a701: heldout_eval.py:229 binds `log_path` with `partial`, and `call_model` accepts it (llm.py:33); tests/test_heldout_eval.py:302-323 drives the real `call_model` with a fake client against a spent default log and asserts all 13 entries land in the supplied log only. No new defect.
+
+### F-46 [P3] open - The backend eval module imports from the scripts folder
+
+**File:** backend/heldout_eval.py:21
+**Found:** 2026-12-09 by /audit (scope: current; lens: quality; independent review)
+**Why it matters:** `backend.heldout_eval` imports `RUNS_DIR` and `save_run` from `scripts.decide`, the only module in `backend/` that depends on `scripts/`. Importing it runs `scripts/decide.py`'s module-level `sys.path` setup and pulls a CLI entry point into the package, so `backend` now works only when the project root is on `sys.path` (true for every documented command today, which is why this is P3). `scripts/repeat.py` doing the same is fine: scripts may depend on scripts and backend, not the reverse.
+**Suggested fix:** Move `RUNS_DIR` and `save_run` into a small backend module (for example `backend/runs.py`) and import them from there in `scripts/decide.py`, `scripts/repeat.py` and `backend/heldout_eval.py`. No current requirement is lost.
+**Resolution:**
