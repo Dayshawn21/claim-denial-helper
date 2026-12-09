@@ -60,7 +60,7 @@ The live run ("After review") costs money and runs only after the user says yes 
   accept the `split` keyword; no assertion changed.)
 
 - [x] **2. Scoring and the results table (pure).** `backend/heldout_eval.py`:
-  - `HELDOUT_IDS`: the 13 ids, in order, from the files in `data/cases/heldout/`.
+  - `HELDOUT_IDS`: exactly `HO-01`..`HO-13`, in order (fixed, not discovered).
   - `score(run, label)`: `action_ok` = decided and `action == expected_action`;
     `evidence_ok` = decided, `criterion_id == expected_criterion_id` (both may be
     null, as in HO-09), and every `expected_field_ids` entry is among the cited
@@ -82,6 +82,7 @@ The live run ("After review") costs money and runs only after the user says yes 
 - [x] **3. Preflight and the run loop, with fakes.** In `backend/heldout_eval.py`:
   - `preflight(...)` returns a list of reasons the eval may not start, checked
     before any model call:
+    0. The start marker `var/heldout-eval.started` exists (the eval already started).
     1. `eval/heldout-results.md` already exists (the eval runs once).
     2. A saved run for any `HO-*` case already exists in the runs folder.
     3. No repeatability summary under `var/repeatability/` has `passed: true` with
@@ -92,8 +93,13 @@ The live run ("After review") costs money and runs only after the user says yes 
        `pricing.max_call_cost`) exceeds `CDH_DAILY_SPEND_CAP_USD`, or the cap is
        unset, or the call log has an unpriced call today. The reason names the
        cap needed.
+    5. The files in `data/cases/heldout/` are not exactly `HO-01`..`HO-13`; the
+       reason names the missing and unexpected ids, and the cap is not priced.
   - `run_eval(*, call, now_fn, runs_dir, results_path, repeat_dir, log_path)`:
-    runs preflight, then decides each case in `HELDOUT_IDS` order with
+    runs preflight, then atomically creates the start marker (exclusive create;
+    a launch that loses the race refuses without a call), then passes `log_path`
+    to every model call so the run spends against the log preflight priced, then
+    decides each case in `HELDOUT_IDS` order with
     `split="heldout"`, effort `high`, saving every run through `save_run` (so they
     import with `load_db.py` like any saved run). If a call comes back
     `blocked_by_cap` it stops at once, writes no results file, and reports the
@@ -148,6 +154,10 @@ review before `/complete`.
 
 ## Data / contracts
 
+- `var/heldout-eval.started` (git-ignored) holds the start time. It is created
+  before the first request and never removed by code, so a restart after an
+  interrupted call, or a second launch, makes no call.
+
 - Saved held-out runs use the existing `save_run` shape and file naming
   (`var/runs/HO-01-<UTC stamp>.json`), so `db.import_runs` accepts them unchanged.
 - `eval/heldout-results.md` is the only committed output. It is created with
@@ -187,6 +197,11 @@ refuses to start unless today's spend plus all 13 worst cases fits under the cap
 today that needs a cap of at least **$5.38**; on a fresh UTC day, at least $5.02.
 
 ## Notes for the AI
+
+- Review fixes (2026-12-08, user-supplied review): the start marker closes the
+  gap between a paid call and its saved run and the double-launch race; the
+  exact case set stops a missing case from shrinking the denominator; the
+  shared `log_path` keeps preflight and the calls on one spend log.
 
 - Never edit `data/cases/heldout/`. Never look at a held-out result and change the
   prompt; misses go in the table.

@@ -142,7 +142,7 @@ def paths(tmp_path, monkeypatch):
                                "response_model": "claude-opus-5-5"}) + "\n", encoding="utf-8")
     monkeypatch.setenv("CDH_DAILY_SPEND_CAP_USD", "6")
     return {"runs_dir": tmp_path / "runs", "results_path": tmp_path / "eval" / "results.md",
-            "repeat_dir": repeat, "log_path": log}
+            "repeat_dir": repeat, "log_path": log, "marker_path": tmp_path / "eval.started"}
 
 
 def test_a_full_run_saves_every_run_and_writes_the_table(paths):
@@ -183,8 +183,8 @@ def test_a_second_run_is_refused_without_a_call(paths):
     he.run_eval(call=FakeCall(), now_fn=Clock(), **paths)
     fake = FakeCall()
     out = he.run_eval(call=fake, now_fn=Clock(), **paths)
-    assert fake.n == 0 and len(out["refused"]) == 2
-    assert "runs once" in out["refused"][0] and "runs once" in out["refused"][1]
+    assert fake.n == 0 and len(out["refused"]) == 3
+    assert all("runs once" in r for r in out["refused"])
 
 
 def test_saved_held_out_runs_alone_refuse_the_eval(paths):
@@ -239,3 +239,85 @@ def test_an_unset_cap_refuses(paths, monkeypatch):
 
 def test_preflight_passes_when_everything_is_in_place(paths):
     assert he.preflight(now=NOW, **paths) == []
+
+
+def test_the_start_marker_exists_before_the_first_request(paths):
+    seen = []
+
+    def call(**kw):
+        seen.append(paths["marker_path"].exists())
+        return FakeCall()(**kw)
+
+    he.run_eval(call=call, now_fn=Clock(), **paths)
+    assert seen and seen[0]
+
+
+def test_a_restart_after_an_interrupted_first_call_makes_no_call(paths):
+    def crash(**_):
+        raise KeyboardInterrupt  # the provider took the request; the run was never saved
+    with pytest.raises(KeyboardInterrupt):
+        he.run_eval(call=crash, now_fn=Clock(), **paths)
+    assert not list(paths["runs_dir"].glob("HO-*.json"))
+    fake = FakeCall()
+    out = he.run_eval(call=fake, now_fn=Clock(), **paths)
+    assert fake.n == 0 and "already started" in out["refused"][0]
+
+
+def test_a_second_launch_that_passed_preflight_still_makes_no_call(paths, monkeypatch):
+    monkeypatch.setattr(he, "preflight", lambda **_: [])
+    paths["marker_path"].write_text("2026-12-08T22:00:00+00:00\n", encoding="utf-8")
+    fake = FakeCall()
+    out = he.run_eval(call=fake, now_fn=Clock(), **paths)
+    assert fake.n == 0 and "another start" in out["refused"][0]
+
+
+def _case_dir(tmp_path, drop=(), extra=()):
+    d = tmp_path / "cases"
+    d.mkdir()
+    for case_id in he.HELDOUT_IDS:
+        if case_id not in drop:
+            (d / f"{case_id}.json").write_text("{}", encoding="utf-8")
+    for name in extra:
+        (d / f"{name}.json").write_text("{}", encoding="utf-8")
+    return d
+
+
+@pytest.mark.parametrize("drop, extra, named", [
+    (("HO-13",), (), "missing HO-13"),
+    ((), ("HO-14",), "unexpected HO-14"),
+    (("HO-02",), ("HO-2",), "missing HO-02; unexpected HO-2"),
+])
+def test_the_case_set_must_be_exactly_ho_01_to_ho_13(paths, tmp_path, drop, extra, named):
+    fake = FakeCall()
+    out = he.run_eval(call=fake, now_fn=Clock(), case_dir=_case_dir(tmp_path, drop, extra),
+                      **paths)
+    assert fake.n == 0 and not paths["marker_path"].exists()
+    assert out["refused"][-1].endswith(named + ".")
+
+
+def test_the_committed_case_set_is_complete():
+    assert he.case_set_problem() is None
+
+
+def test_every_call_uses_the_log_preflight_checked(paths, tmp_path, monkeypatch):
+    from functools import partial
+    from types import SimpleNamespace as NS
+
+    from backend.llm import MODEL, call_model
+    # The default log has spent the whole cap: a call that fell back to it would be blocked.
+    default_log = tmp_path / "default.jsonl"
+    default_log.write_text(json.dumps({"ts": NOW.isoformat(), "cost_usd": 5.99,
+                                       "response_model": MODEL}) + "\n", encoding="utf-8")
+    monkeypatch.setenv("CDH_CALL_LOG", str(default_log))
+    answer = json.dumps({"action": "gather", "criterion_id": None,
+                         "field_ids": ["claim.date_of_service"], "prose": PROSE})
+    reply = NS(model=MODEL, stop_reason="end_turn", stop_details=None,
+               content=[NS(type="text", text=answer)],
+               usage=NS(input_tokens=1000, output_tokens=200, cache_creation_input_tokens=0,
+                        cache_read_input_tokens=0, iterations=None))
+    client = NS(beta=NS(messages=NS(create=lambda **_: reply)))
+    out = he.run_eval(call=partial(call_model, client=client), now_fn=Clock(), **paths)
+    assert out["total"] == 13
+    logged = paths["log_path"].read_text(encoding="utf-8").splitlines()
+    assert len(logged) == 1 + 13
+    assert len(default_log.read_text(encoding="utf-8").splitlines()) == 1

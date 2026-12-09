@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Callable
 
@@ -19,9 +20,12 @@ from backend.pricing import max_call_cost
 from backend.repeatability import decision_key
 from scripts.decide import RUNS_DIR, save_run
 
-HELDOUT_IDS = tuple(sorted(p.stem for p in CASE_DIRS["heldout"].glob("HO-*.json")))
+# The 13 labeled held-out cases committed with Feature 1; the eval is scored out of all 13.
+HELDOUT_IDS = tuple(f"HO-{n:02d}" for n in range(1, 14))
 EFFORT = "high"
 RESULTS_PATH = PROJECT_ROOT / "eval" / "heldout-results.md"
+# Created before the first request, so a restart or a second launch cannot call again.
+MARKER_PATH = PROJECT_ROOT / "var" / "heldout-eval.started"
 REPEAT_DIR = PROJECT_ROOT / "var" / "repeatability"
 CAP_BLOCKED = "blocked_by_cap"
 
@@ -116,6 +120,21 @@ def _repeatability_passed(repeat_dir: Path, sha: str) -> bool:
     return False
 
 
+def case_set_problem(case_dir: Path = CASE_DIRS["heldout"]) -> str | None:
+    found = {p.stem for p in case_dir.glob("HO-*.json")}
+    missing = sorted(set(HELDOUT_IDS) - found)
+    unexpected = sorted(found - set(HELDOUT_IDS))
+    if not missing and not unexpected:
+        return None
+    named = []
+    if missing:
+        named.append(f"missing {', '.join(missing)}")
+    if unexpected:
+        named.append(f"unexpected {', '.join(unexpected)}")
+    return (f"The held-out cases must be exactly {HELDOUT_IDS[0]} to {HELDOUT_IDS[-1]}: "
+            + "; ".join(named) + ".")
+
+
 def worst_case_bytes(case_ids=HELDOUT_IDS) -> list[int]:
     """Request bytes of each case that would make a call (a policy gap makes none)."""
     out, policy, codes = [], load_policy(), load_codes()
@@ -146,9 +165,14 @@ def _cap_problem(now: datetime, log_path: Path | None) -> str | None:
 
 
 def preflight(*, now: datetime, runs_dir: Path = RUNS_DIR, results_path: Path = RESULTS_PATH,
-              repeat_dir: Path = REPEAT_DIR, log_path: Path | None = None) -> list[str]:
+              repeat_dir: Path = REPEAT_DIR, log_path: Path | None = None,
+              marker_path: Path = MARKER_PATH,
+              case_dir: Path = CASE_DIRS["heldout"]) -> list[str]:
     """Reasons the eval may not start. Checked before any model call."""
     problems = []
+    if marker_path.exists():
+        problems.append(f"{marker_path.name} shows the held-out eval already started; it runs "
+                        "once. What to do with a partial run is the user's decision.")
     if results_path.exists():
         problems.append(f"{results_path.name} already exists; the held-out eval runs once.")
     saved = sorted(p.name for p in runs_dir.glob("HO-*.json"))
@@ -158,10 +182,24 @@ def preflight(*, now: datetime, runs_dir: Path = RUNS_DIR, results_path: Path = 
     if not _repeatability_passed(repeat_dir, prompt_sha256()):
         problems.append("No passed repeatability check matches the current decision prompt "
                         f"and effort {EFFORT}; run scripts/repeat.py first.")
+    cases = case_set_problem(case_dir)
+    if cases:
+        return problems + [cases]
     cap = _cap_problem(now, log_path)
     if cap:
         problems.append(cap)
     return problems
+
+
+def claim_start(marker_path: Path, started: datetime) -> bool:
+    """Atomically mark the eval as started; False when another start got there first."""
+    marker_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with marker_path.open("x", encoding="utf-8") as f:
+            f.write(started.isoformat() + "\n")
+    except FileExistsError:
+        return False
+    return True
 
 
 def _meta(runs: list[dict], started: datetime) -> dict:
@@ -176,12 +214,19 @@ def _meta(runs: list[dict], started: datetime) -> dict:
 
 def run_eval(*, call: Callable, now_fn: Callable[[], datetime], runs_dir: Path = RUNS_DIR,
              results_path: Path = RESULTS_PATH, repeat_dir: Path = REPEAT_DIR,
-             log_path: Path | None = None) -> dict:
+             log_path: Path | None = None, marker_path: Path = MARKER_PATH,
+             case_dir: Path = CASE_DIRS["heldout"]) -> dict:
     started = now_fn()
     problems = preflight(now=started, runs_dir=runs_dir, results_path=results_path,
-                         repeat_dir=repeat_dir, log_path=log_path)
+                         repeat_dir=repeat_dir, log_path=log_path, marker_path=marker_path,
+                         case_dir=case_dir)
     if problems:
         return {"refused": problems}
+    if not claim_start(marker_path, started):
+        return {"refused": [f"{marker_path.name} was created by another start; the held-out "
+                            "eval runs once."]}
+    # Every call checks and records spend in the log preflight priced the run against.
+    call = partial(call, log_path=log_path)
     results, run_paths = [], []
     for case_id in HELDOUT_IDS:
         now = now_fn()

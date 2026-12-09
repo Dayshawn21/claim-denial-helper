@@ -5,6 +5,7 @@ import sys
 from datetime import datetime, timezone
 
 from backend.decision import Decision
+from backend.env import PROJECT_ROOT
 from scripts.decide import save_run
 
 NOW = datetime(2026, 12, 5, 3, 0, tzinfo=timezone.utc)
@@ -56,7 +57,7 @@ def test_the_script_refuses_a_held_out_case_without_a_call(tmp_path):
     # regression here could not make a paid call.
     env = dict(os.environ, ANTHROPIC_API_KEY="", CDH_DAILY_SPEND_CAP_USD="",
                CDH_CALL_LOG=str(tmp_path / "calls.jsonl"))
-    done = subprocess.run([sys.executable, "scripts/decide.py", "HO-01"], env=env,
-                          capture_output=True, text=True)
+    done = subprocess.run([sys.executable, str(PROJECT_ROOT / "scripts" / "decide.py"), "HO-01"],
+                          env=env, cwd=PROJECT_ROOT, capture_output=True, text=True)
     assert done.returncode == 2 and "not a dev case" in done.stderr
     assert not (tmp_path / "calls.jsonl").exists()
