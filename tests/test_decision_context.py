@@ -121,6 +121,25 @@ def test_only_dev_cases_load(case_id):
         load_case(case_id)
 
 
+HELDOUT_IDS = [f"HO-{n:02d}" for n in range(1, 14)]
+
+
+def test_held_out_cases_load_only_when_asked_for_by_split():
+    assert load_case("HO-01", split="heldout")["case_id"] == "HO-01"
+    with pytest.raises(ValueError):
+        load_case("DEV-A", split="heldout")
+    with pytest.raises(ValueError):
+        load_case("HO-01", split="test")
+
+
+@pytest.mark.parametrize("case_id", HELDOUT_IDS)
+def test_held_out_model_input_carries_no_label(case_id):
+    case = load_case(case_id, split="heldout")
+    text = json.dumps(build_context(case, POLICY, CODES)["model_input"])
+    assert '"label": {' not in text and "expected_action" not in text
+    assert case["label"]["note"] not in text
+
+
 def test_onset_after_date_of_service_is_reversed_not_negative():
     fields = copy.deepcopy(case_fields(DEV_A))
     fields["rec.pain.onset_date"]["value"] = "2026-09-08"

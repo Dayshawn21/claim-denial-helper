@@ -5,7 +5,6 @@ Costs real money when the daily cap allows a live call. Run only with approval:
 """
 
 import argparse
-import hashlib
 import json
 import sys
 from datetime import date, datetime, timezone
@@ -14,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from backend.decision import PROMPT_PATH, decide  # noqa: E402
+from backend.decision import decide, prompt_sha256  # noqa: E402
 from backend.decision_context import load_case  # noqa: E402
 from backend.env import load_env  # noqa: E402
 from backend.llm import EFFORTS  # noqa: E402
@@ -23,11 +22,12 @@ from backend.review import build_review  # noqa: E402
 RUNS_DIR = ROOT / "var" / "runs"
 
 
-def save_run(result: dict, effort: str, now: datetime, runs_dir: Path = RUNS_DIR) -> Path:
+def save_run(result: dict, effort: str, now: datetime, runs_dir: Path = RUNS_DIR,
+             split: str = "dev") -> Path:
     call = result["call"] or {}
     run = {**result,
-           "review": build_review(result, load_case(result["case_id"])),
-           "prompt_sha256": hashlib.sha256(PROMPT_PATH.read_bytes()).hexdigest(),
+           "review": build_review(result, load_case(result["case_id"], split=split)),
+           "prompt_sha256": prompt_sha256(),
            "effort": effort, "response_model": call.get("response_model"),
            "cost_usd": call.get("cost_usd"), "ts": now.isoformat()}
     runs_dir.mkdir(parents=True, exist_ok=True)

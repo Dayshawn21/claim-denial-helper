@@ -108,6 +108,15 @@ def _utc_day(now: datetime) -> str:
     return now.astimezone(timezone.utc).date().isoformat()
 
 
+def _spent(entries: list[dict]) -> float:
+    return sum(e.get("cost_usd") or 0.0 for e in entries)
+
+
+def spent_today(now: datetime, path: Path | None = None) -> float:
+    """What the log records as spent on `now`'s UTC day. Raises UnreadableLog."""
+    return _spent(_entries_on(_utc_day(now), log_path(path)))
+
+
 def read_cap() -> float | None:
     raw = os.environ.get(CAP_ENV, "").strip()
     try:
@@ -137,7 +146,7 @@ def check_cap(now: datetime, model: str, max_tokens: int, path: Path | None = No
     worst_case = max_call_cost(model, input_bytes, max_tokens)
     if worst_case is None:
         return f"No price for {model}; cannot check the spend cap."
-    spent = sum(e.get("cost_usd") or 0.0 for e in today)
+    spent = _spent(today)
     if spent + worst_case > cap:
         return (f"Daily spend cap ${cap:.2f} would be exceeded: spent ${spent:.4f}, "
                 f"this call could cost up to ${worst_case:.4f}.")

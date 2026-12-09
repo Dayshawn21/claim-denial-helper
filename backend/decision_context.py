@@ -11,7 +11,7 @@ from pathlib import Path
 from backend.env import PROJECT_ROOT
 
 DATA = PROJECT_ROOT / "data"
-DEV_DIR = DATA / "cases" / "dev"
+CASE_DIRS = {"dev": DATA / "cases" / "dev", "heldout": DATA / "cases" / "heldout"}
 POLICY_PATH = DATA / "policy" / "L39240_R5_JF.json"
 CODES_PATH = DATA / "codes" / "carc_rarc.json"
 _CASE_ID = re.compile(r"[A-Za-z0-9-]+")
@@ -22,17 +22,20 @@ def _read(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def load_case(case_id: str) -> dict:
-    """Load a dev case. Held-out cases are never loaded here."""
-    path = DEV_DIR / f"{case_id}.json"
+def load_case(case_id: str, *, split: str = "dev") -> dict:
+    """Load a case from one split. Only the held-out eval asks for "heldout"."""
+    if split not in CASE_DIRS:
+        raise ValueError(f"unknown split {split!r}")
+    path = CASE_DIRS[split] / f"{case_id}.json"
     if not _CASE_ID.fullmatch(case_id) or not path.exists():
-        raise ValueError(f"{case_id!r} is not a dev case; only data/cases/dev/ can be run.")
+        raise ValueError(f"{case_id!r} is not a {split} case; only data/cases/{split}/ "
+                         "can be run.")
     case = _read(path)
     if case.get("case_id") != case_id:
         # Windows matches file names case-insensitively; require the exact id.
-        raise ValueError(f"{case_id!r} is not a dev case id; ids are case-sensitive.")
-    if case.get("split") != "dev":
-        raise ValueError(f"{case_id!r} is not in the dev split.")
+        raise ValueError(f"{case_id!r} is not a {split} case id; ids are case-sensitive.")
+    if case.get("split") != split:
+        raise ValueError(f"{case_id!r} is not in the {split} split.")
     return case
 
 
