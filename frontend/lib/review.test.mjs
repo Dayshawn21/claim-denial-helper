@@ -39,3 +39,14 @@ test("a malformed reversed deadline is refused", () => {
 test("a deadline of no known shape is refused", () => {
   assert.equal(renderableReview({ ...base, deadline: {} }), null);
 });
+
+test("a review whose remittance rules out an appeal renders with no deadline", () => {
+  const r = { ...base, deadline: { no_appeal: ["MA130"] } };
+  assert.equal(renderableReview(r), r);
+});
+
+test("a malformed no-appeal deadline is refused", () => {
+  assert.equal(renderableReview({ ...base, deadline: { no_appeal: [] } }), null);
+  assert.equal(renderableReview({ ...base, deadline: { no_appeal: "MA130" } }), null);
+  assert.equal(renderableReview({ ...base, deadline: { no_appeal: [130] } }), null);
+});

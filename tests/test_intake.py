@@ -89,6 +89,12 @@ def test_an_undocumented_date_of_service_still_parses():
     assert parse_case(json.dumps(case))["case_id"] == "LOCAL-1"
 
 
+def test_a_no_appeal_remittance_still_parses():
+    case = local_case()
+    case["remit"]["remit.rarc"]["value"] = ["MA130"]
+    assert parse_case(json.dumps(case))["case_id"] == "LOCAL-1"
+
+
 def test_a_badly_formed_value_is_refused_before_any_call():
     case = local_case()
     case["remit"]["remit.notice_date"]["value"] = "next tuesday"

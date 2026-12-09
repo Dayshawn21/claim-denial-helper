@@ -45,6 +45,15 @@ export function Recommendation({ review }: { review: Review }) {
 }
 
 export function DeadlineView({ deadline }: { deadline: Deadline }) {
+  if ("no_appeal" in deadline) {
+    return (
+      <p className="deadline-missing">
+        No redetermination deadline. The remittance says this claim has no appeal rights (
+        <span className="carbon">{deadline.no_appeal.join(", ")}</span>): correct it and submit
+        it again.
+      </p>
+    );
+  }
   if ("reversed" in deadline) {
     return (
       <p className="deadline-missing">

@@ -6,7 +6,7 @@ import pytest
 from backend.deadline import redetermination_deadline
 from backend.decision import Decision
 from backend.decision_context import load_case
-from backend.review import approve, build_review, export, find_criterion
+from backend.review import approve, build_review, case_deadline, export, find_criterion
 
 DEV_A = load_case("DEV-A")
 DEV_B = load_case("DEV-B")
@@ -257,3 +257,80 @@ def test_receipt_before_notice_still_builds_and_exports_a_review():
     out = export(_approved(_saved(review), case), case)
     assert out["text"].endswith("Redetermination deadline: not computable, "
                                 "documented receipt date is before the notice date")
+
+
+def _no_appeal_case():
+    # A synthetic DEV-A whose remittance lists MA130: no appeal rights. Never a held-out case.
+    case = json.loads(json.dumps(DEV_A))
+    case["remit"]["remit.rarc"]["value"] = ["N115", "MA130"]
+    return case
+
+
+def test_no_appeal_remittance_has_no_redetermination_deadline():
+    # The notice date is documented; MA130 still rules out any deadline.
+    case = _no_appeal_case()
+    assert case_deadline(case) == {"no_appeal": ["MA130"]}
+    review = build_review(decided("DEV-A", "correct", ["remit.rarc"], "Fix and resubmit.",
+                                  criterion="CODE.RARC.MA130"), case)
+    assert review["outcome"] == "correction_note"
+    assert review["deadline"] == {"no_appeal": ["MA130"]}
+
+
+def test_no_appeal_review_exports_the_no_deadline_line():
+    case = _no_appeal_case()
+    review = build_review(decided("DEV-A", "correct", ["remit.rarc"], "Fix and resubmit.",
+                                  criterion="CODE.RARC.MA130"), case)
+    out = export(_approved(_saved(review), case), case)
+    assert out["text"].endswith("Redetermination deadline: none, the remittance says the "
+                                "claim has no appeal rights (MA130)")
+
+
+def test_old_saved_review_with_a_date_exports_no_deadline_on_a_no_appeal_remittance():
+    # A review saved before the no-appeal rule still holds the date it computed then.
+    case = _no_appeal_case()
+    saved = _saved(build_review(decided("DEV-A", "correct", ["remit.rarc"], "Fix and resubmit.",
+                                        criterion="CODE.RARC.MA130"), case))
+    saved["deadline"] = {"deadline": "2027-03-22", "steps": ["Deadline: 2027-03-22."]}
+    out = export(_approved(saved, case), case)
+    assert out["text"].endswith("Redetermination deadline: none, the remittance says the "
+                                "claim has no appeal rights (MA130)")
+    assert "2027-03-22" not in out["text"]
+
+
+CI_1_C = ("L39240.CI.1.c: Pain for at least 4 weeks, plus 4 weeks of failed conservative "
+          "care or documented intolerance of it.")
+
+
+def test_gather_on_a_documented_field_does_not_ask_for_it_again():
+    review = build_review(decided("DEV-A", "gather", ["rec.conservative_care"],
+                                  "The record may not show enough failed care."), DEV_A)
+    assert review["outcome"] == "documentation_question" and review["check"]["passed"]
+    assert review["question"] == ("Already on file: Noninvasive conservative care. "
+                                  "Please provide any additional documentation for " + CI_1_C)
+
+
+def test_gather_on_a_code_not_in_the_table_asks_to_confirm_it():
+    # A synthetic DEV-A whose CARC is not in the code table. Never a held-out case.
+    case = json.loads(json.dumps(DEV_A))
+    case["remit"]["remit.carc"]["value"] = "P99"
+    review = build_review(decided("DEV-A", "gather", ["remit.carc"],
+                                  "Confirm the reason code first.", criterion=None), case)
+    assert review["outcome"] == "documentation_question" and review["check"]["passed"]
+    assert review["question"] == (
+        "Claim adjustment reason code P99 is not in the code table. Please confirm with the "
+        "Medicare contractor what it means before deciding to appeal or correct.")
+
+
+def test_gather_on_a_known_documented_code_asks_what_is_still_needed():
+    review = build_review(decided("DEV-A", "gather", ["remit.carc"],
+                                  "Confirm the denial reason first.", criterion=None), DEV_A)
+    assert review["question"] == (
+        "Already on file: Claim adjustment reason code. Please clarify what is still "
+        "needed before deciding to appeal or correct.")
+
+
+def test_gather_on_missing_and_documented_fields_asks_only_for_the_missing():
+    review = build_review(decided("DEV-B", "gather", ["rec.conservative_care",
+                                                      "rec.pain.onset_date"], B_PROSE), DEV_B)
+    assert review["question"] == ("Please provide documentation of Noninvasive "
+                                  "conservative care for " + CI_1_C)
