@@ -105,6 +105,9 @@ def parse_case(text: str) -> dict:
         case = json.loads(text)
     except ValueError as e:
         raise IntakeError([_err("case", f"is not valid JSON (line {getattr(e, 'lineno', '?')})")])
+    except RecursionError:
+        # F-54: deeply nested text exhausts the parser's recursion limit.
+        raise IntakeError([_err("case", "is nested too deeply to read")]) from None
     if not isinstance(case, dict):
         raise IntakeError([_err("case", "must be a JSON object")])
     errors = []

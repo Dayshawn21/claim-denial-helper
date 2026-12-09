@@ -46,6 +46,7 @@ def test_a_valid_case_parses_as_local_without_its_answer_key():
     ("{not json", "case"),
     ("[1, 2]", "case"),
     ("x" * (intake.MAX_CASE_CHARS + 1), "case"),
+    ("[" * 100_000, "case"),
 ])
 def test_text_that_is_not_one_json_object_is_refused(text, path):
     assert paths(errors_of(text)) == {path}
@@ -207,6 +208,27 @@ def test_a_decided_case_returns_the_review_and_saves_one_file(client):
     assert len(files) == 1 and body["saved"].endswith(files[0].name)
     assert len(client.fake.kwargs) == 1 and client.fake.kwargs[0]["effort"] == "high"
     assert sorted((api.PROJECT_ROOT / "var" / "runs").glob("*.json")) == runs_before
+
+
+def test_deeply_nested_text_is_a_422_not_a_crash(client):
+    res = post(client, "[" * 100_000)
+    assert res.status_code == 422
+    assert res.json()["errors"] == [{"path": "case", "message": "is nested too deeply to read"}]
+
+
+def test_an_undocumented_date_of_service_returns_an_outcome_without_a_call(client):
+    case = local_case()
+    case["claim"]["claim.date_of_service"] = {"label": "Date of service", "documented": False,
+                                              "value": None}
+    res = post(client, case)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["run"]["outcome"] == "no_decision"
+    assert body["run"]["reason"] == "No draft generated: the date of service is not documented"
+    assert body["run"]["review"]["outcome"] == "no_draft"
+    assert body["criterion"] is None
+    assert client.fake.kwargs == []
+    assert len(list(client.dir.glob("*.json"))) == 1
 
 
 def test_a_blocked_call_is_200_with_its_reason(client, monkeypatch):

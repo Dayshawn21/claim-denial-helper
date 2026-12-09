@@ -130,6 +130,12 @@ call is a manual try of the finished page, and it needs the user's approval firs
     paid call and that runs go to `var/intake/`.
   - Done when: both files name the flag, and the full Verify command passes.
 
+- [x] 5. **Repair independent-review findings F-54, F-55, F-56 (all P3).**
+  - F-54: deeply nested pasted JSON is a 422 ("is nested too deeply to read"), not a plain-text 500.
+  - F-55: an endpoint test drives a case with an undocumented date of service to a `no_decision` outcome with no model call.
+  - F-56: the free-text exemption is exactly `app/intake/` (trailing separator), with a test for a sibling folder.
+  - Done when: the new tests pass, the findings are marked `fixed`, and Verify passes.
+
 ## Files / areas
 
 - `backend/decision.py` (`decide_case` split), new `backend/intake.py`,

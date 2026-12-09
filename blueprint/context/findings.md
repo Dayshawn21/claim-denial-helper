@@ -54,3 +54,27 @@
 **Why it matters:** The test only asserted that `policy` was non-empty, so an export that dropped a date of service would still pass, and the run page for that case would show the criterion as not in policy.
 **Suggested fix:** Compare the exported dates with every documented `claim.date_of_service` in the seed cases.
 **Resolution:** Fixed 2026-12-08: the test now asserts `set(data["policy"])` equals the documented dates read straight from `data/cases/*/*.json`. Awaiting `/audit` to close.
+
+### F-54 [P3] fixed - Deeply nested pasted JSON gets a plain-text 500, not the intake error contract
+
+**File:** backend/api.py:218
+**Found:** 2026-12-09 by /audit (scope: current; lens: quality; independent review)
+**Why it matters:** `parse_case` runs outside the handler's `try`, and `json.loads` raises `RecursionError` (not `ValueError`) on deeply nested input. Posting `"[" * 100000` (under the 200,000-character cap) returns Starlette's `500 text/plain "Internal Server Error"` instead of the spec's `500 {"detail": "Intake failed."}` or a 422. No model call is made and no exception text leaks, and the page still shows "Intake failed.", hence P3.
+**Suggested fix:** Catch `RecursionError` in `parse_case` and raise `IntakeError` ("is nested too deeply"), or move the `parse_case` call inside the handler's existing `try`. Add a test with deeply nested text. No current requirement is lost.
+**Resolution:** Fixed 2026-12-09: `parse_case` turns `RecursionError` into the intake error "is nested too deeply to read", so the endpoint answers 422 with the usual error list. Tests cover `parse_case` and the endpoint with `"[" * 100000`. Awaiting `/audit` to close.
+
+### F-55 [P3] fixed - No test that an undocumented date of service still returns an outcome
+
+**File:** tests/test_intake.py:84
+**Found:** 2026-12-09 by /audit (scope: current; lens: tests; independent review)
+**Why it matters:** The spec's Data / contracts asks Step 1 to add a test that an undocumented or missing-date case still returns an outcome. `test_an_undocumented_date_of_service_still_parses` stops at `parse_case`; nothing drives `decide_case`, `_file_policy` and `build_review` on such a case. A manual probe through `POST /intake` with a fake call returned 200, `no_decision`, "No draft generated: the date of service is not documented", review `no_draft`, and no model call, so behavior is correct today but unguarded.
+**Suggested fix:** Add an endpoint test with an undocumented `claim.date_of_service` asserting 200, `outcome == "no_decision"`, that reason, review outcome `no_draft`, one saved file and zero fake-call invocations.
+**Resolution:** Fixed 2026-12-09: `test_an_undocumented_date_of_service_returns_an_outcome_without_a_call` posts such a case and asserts 200, `no_decision` with "No draft generated: the date of service is not documented", review `no_draft`, no criterion, no model call, and one saved file. Awaiting `/audit` to close.
+
+### F-56 [P3] fixed - The free-text exemption matches any app folder whose name starts with "intake"
+
+**File:** frontend/lib/no-free-text.test.mjs:34
+**Found:** 2026-12-09 by /audit (scope: current; lens: tests; independent review)
+**Why it matters:** `INTAKE` is `join(APP, "intake")` with no trailing separator, so `f.startsWith(INTAKE)` would also exempt a future `app/intake-old/` or `app/intakes/` page, and the "exactly app/intake/" assertion at line 48 would pass for it too. The spec requires the exemption to be exactly `app/intake/`. No such folder exists today.
+**Suggested fix:** Compare against `join(APP, "intake") + sep` (from `node:path`), or test `relative(APP, f).split(sep)[0] === "intake"`. No current requirement is lost.
+**Resolution:** Fixed 2026-12-09: `INTAKE` now ends with the path separator, and the test asserts that a sibling `app/intake-old/page.tsx` is not exempt. Awaiting `/audit` to close.
