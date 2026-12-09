@@ -139,7 +139,13 @@ def decision_request(ctx: dict) -> dict:
 
 def decide(case_id: str, *, effort: str = "high", call: Callable[..., CallResult] = call_model,
            now: datetime | None = None, split: str = "dev") -> Decision:
-    case = load_case(case_id, split=split)
+    return decide_case(load_case(case_id, split=split), effort=effort, call=call, now=now)
+
+
+def decide_case(case: dict, *, effort: str = "high", call: Callable[..., CallResult] = call_model,
+                now: datetime | None = None) -> Decision:
+    """The decision on a case already loaded: a seeded case or a local intake case."""
+    case_id = case["case_id"]
     ctx = build_context(case, load_policy(), load_codes())
     gap = policy_gap(ctx)
     if gap:

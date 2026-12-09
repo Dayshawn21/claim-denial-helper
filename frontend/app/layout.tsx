@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo_Narrow, Courier_Prime, Public_Sans } from "next/font/google";
 import Link from "next/link";
+import { intakeEnabled } from "@/lib/intake";
 import "./globals.css";
 
 const sans = Public_Sans({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -34,6 +35,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/runs" className="nav-item">
                 All saved runs
               </Link>
+              {intakeEnabled(process.env) && (
+                <Link href="/intake" className="nav-item">
+                  Local intake
+                </Link>
+              )}
             </nav>
             <p className="badge">Synthetic data only</p>
           </aside>

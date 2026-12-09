@@ -894,3 +894,73 @@ ul.mismatches {
     transition: none !important;
   }
 }
+
+/* Local intake (CDH_LOCAL_INTAKE=1 only) */
+.intake-notes {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.intake-form {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 60rem;
+}
+
+.intake-form textarea {
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--carbon);
+  font: 0.85rem/1.45 var(--font-mono);
+  resize: vertical;
+}
+
+.intake-form textarea:focus-visible,
+.run-button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.intake-form textarea[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
+.run-button {
+  justify-self: start;
+  margin-top: 0.4rem;
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--green);
+  color: var(--paper);
+  font: 600 0.92rem var(--font-body);
+  cursor: pointer;
+}
+
+.run-button:hover {
+  background: var(--green-2);
+}
+
+.run-button:disabled {
+  background: var(--muted);
+  cursor: progress;
+}
+
+.intake-status {
+  margin-top: 1rem;
+  max-width: 60rem;
+}
+
+.intake-errors {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.92rem;
+}
+
+.intake-result {
+  margin-top: 2rem;
+}
