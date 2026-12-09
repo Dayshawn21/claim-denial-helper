@@ -107,7 +107,8 @@ def _current_code_text(review: dict, case: dict | None, policy: list[dict],
     deadline, and a documentation question with its prose check. Neither is written by
     the model, so a rule fixed since the run was saved shows on old runs too. Facts,
     prose, outcome and status are returned as saved; nothing is written back. A part
-    that cannot be recomputed, or a question whose check would fail, stays as saved."""
+    that cannot be recomputed, a question whose check would fail, and the question and
+    check of a review whose saved check failed all stay as saved."""
     if case is None:
         return review
     out = dict(review)
@@ -115,7 +116,12 @@ def _current_code_text(review: dict, case: dict | None, policy: list[dict],
         out["deadline"] = case_deadline(case)
     except (KeyError, ValueError, TypeError, AttributeError):
         pass
-    if review.get("outcome") == "documentation_question":
+    # A review whose saved check failed (such as a rejected edit, status "blocked")
+    # keeps its question and its failed check with the mismatches, as saved.
+    saved_check = review.get("check")
+    check_passed = isinstance(saved_check, dict) and saved_check.get("passed") is True
+    if (review.get("outcome") == "documentation_question" and check_passed
+            and review.get("status") != "blocked"):
         try:
             criterion = find_criterion(review["criterion_id"], policy, codes or {})
             question = documentation_question(case, criterion, review["field_ids"],

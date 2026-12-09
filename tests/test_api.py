@@ -151,6 +151,18 @@ def test_stored_question_with_an_unknown_criterion_stays_as_saved():
     assert review["question"] == stored["question"] and review["check"] == stored["check"]
 
 
+def test_blocked_review_keeps_its_failed_check_and_question():
+    # A rejected edit leaves status "blocked" and a failed check; refreshing the question
+    # must not replace that check with a passing one.
+    failed = {"passed": False,
+              "mismatches": [{"where": "prose", "kind": "duration", "text": "8 weeks"}]}
+    stored = {**_stored_question_review(), "status": "blocked", "check": failed}
+    review, _ = api.run_review({**correction_run(), "review": stored},
+                               load_case("DEV-A"), in_effect("DEV-A"), CODES)
+    assert review["status"] == "blocked" and review["check"] == failed
+    assert review["question"] == stored["question"]
+
+
 def test_stored_appeal_draft_changes_only_in_its_deadline():
     stored = {"outcome": "appeal_draft", "status": "draft", "question": None,
               "check": {"passed": True, "mismatches": []}, "deadline": {"missing": ["x"]}}
