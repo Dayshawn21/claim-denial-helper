@@ -1,6 +1,6 @@
 # Claim Denial Helper - Project Overview
 
-<!-- blueprint:source-hash 6a7c38a49d8cb3597f69d55f58cc1d85d6e59c5f4dc56b28f7abc992a0b82083 -->
+<!-- blueprint:source-hash a65c041759c3c375e729603e8f291ac72c588d0e2f502b2a3d35b4a662a3b4d6 -->
 
 > Claim Denial Helper helps billing staff decide whether to correct a claim, gather documentation, or appeal. It shows the evidence behind that decision and drafts an appeal for human review when the record supports one.
 
@@ -39,7 +39,9 @@ project: one demo, one held-out eval, one easy way to see it.
 7. **Storage and API** - FastAPI + Postgres for cases, policy chunks filtered by date of service, saved runs; responsibility from group code.
 8. **Review screen** - Next.js: recommendation, deadline, responsibility, clickable cited evidence.
 9. **Held-out eval** - one pytest command, run once; markdown table with "X of Y" counts and one line per miss.
-10. **Public replay** - case picker over saved runs labeled with model id, effort, cost; no free text; local intake behind a flag.
+10. **Public replay** - split in two:
+    - 10a. **Public replay** - case picker over saved runs labeled "saved run" with model id, effort and cost; no free text; the public build reads exported JSON, no API or database.
+    - 10b. **Local intake** - local-only free-text intake behind a flag, never in the public build (not specced yet).
 11. **README and walkthrough** - results table at the top, 60-second video, résumé bullet with real numbers.
 
 ## Data model
@@ -123,14 +125,15 @@ None. Résumé/portfolio project.
 ## Deployment
 
 - Public replay of saved results only; no live generation exposed.
+- The public replay reads exported JSON (`frontend/data/replay.json`, written by `scripts/export_replay.py`), not the FastAPI/Postgres backend (decided 2026-12-08).
 - Local env vars: `ANTHROPIC_API_KEY`, `DATABASE_URL`, daily spend cap setting, free-text intake flag.
 
-> TODO: host for the replay, and whether it needs the backend or can read exported JSON.
+> TODO: host for the Next.js replay (for example Vercel).
 
 ## Open questions
 
 - Feature split: KICKOFF step 3 became features 3-6, and feature 7 (storage) is new; confirm in `build-plan.md`.
-- Replay host and backend dependency (project-plan §8).
+- Replay host (project-plan §8); the backend dependency is settled: exported JSON.
 - Visual style (project-plan §7).
 - Database access layer and SavedRun table shape (coding-standards TODO).
 - Feature 7 comes after the decision work, but features 3-6 must persist logs and runs somewhere first; decide whether they write JSON files until Postgres lands.
