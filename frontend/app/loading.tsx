@@ -1,3 +1,3 @@
 export default function Loading() {
-  return <p className="notice" role="status">Loading saved runs...</p>;
+  return <p className="notice" role="status">Loading cases...</p>;
 }

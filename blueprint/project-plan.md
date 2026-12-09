@@ -82,8 +82,10 @@ obvious why the recommendation changes. Saved-run label with model id, effort an
 
 Public site is a static-feeling replay of saved results; no live generation is exposed.
 
-> TODO (confirm): host for the Next.js replay (for example Vercel) and whether the
-> public replay needs the FastAPI/Postgres backend at all or can read exported JSON.
+The public replay reads exported JSON (`frontend/data/replay.json`, written by
+`scripts/export_replay.py`), not the FastAPI/Postgres backend (decided 2026-12-08).
+
+> TODO (confirm): host for the Next.js replay (for example Vercel).
 
 Env vars by name (local only): `ANTHROPIC_API_KEY`, `DATABASE_URL`, a daily spend cap
 setting, and the local free-text intake flag.

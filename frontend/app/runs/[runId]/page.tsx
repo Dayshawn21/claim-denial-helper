@@ -109,6 +109,7 @@ function Header({
 }) {
   return (
     <div className="page-head run-head">
+      <p className="label">Saved run &middot; not generated live</p>
       <h1>
         <span className="carbon case-id">{run.case_id}</span>
         {title ? <span className="case-title">{title}</span> : null}
