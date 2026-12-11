@@ -65,16 +65,34 @@ https://github.com/user-attachments/assets/bd852053-2bd6-4616-b077-acde4254a92f
 
 Before the held-out eval, each dev case ran 5 times with the same prompt and effort. On 2026-12-08, DEV-A chose appeal on L39240.CI.1.c in 5 of 5 runs, and DEV-B chose gather on L39240.CI.1.c in 5 of 5 runs. Both match their labels.
 
+## Tradeoffs
+
+**Why one payer and one policy.** Whether a denial should be corrected, documented or appealed depends on the payer's own rules: a CO-50 under one LCD needs different documentation than under another. Keeping to Original Medicare, one LCD and its billing article means every recommendation points at a specific criterion id, and 13 hand-labeled cases are enough to cover all three actions. Adding a payer is mostly data work (policy chunks, payer rules, deadline rules), but its results mean nothing until it has labeled cases of its own.
+
+**Why the public demo is replay only.** A live public text box would invite pasted real records, and every call costs money. So the public build replays saved runs, each labeled with model, effort and cost. Live calls run only locally, behind a flag and a daily spend cap.
+
+**Why the model doesn't write the facts.** Staff will send what the app drafts, so a wrong date or duration in an appeal does real harm. Code writes every factual sentence from stored values, and the prose check blocks any number the model writes that isn't among the cited values. The cost: letters read stiffer than free model prose, and a draft can be blocked over a number that was right but not cited.
+
+**What the eval does not show.** Thirteen cases is a small sample, written as part of this project rather than drawn from real denials. It shows the model picks the right action on cases shaped like these. It does not measure a real clinic's denial mix, messy or scanned notes, or whether appeals actually win. Citing evidence (9 of 13) is weaker than choosing the action (12 of 13): in three cases the model was right but left out a record field a reviewer would want to see.
+
+**What to build next for a real clinic.**
+
+1. **835 intake.** Read denials from the clinic's electronic remittance (CARC, RARC and group codes, claim and line amounts) instead of hand-built case files.
+2. **Record intake.** Pull the notes from the EHR or document store and map them to the record fields the policy needs, with a person confirming the mapping.
+3. **Production data handling.** A BAA with the model provider, PHI kept inside the clinic's environment, role-based access, and an audit log of who reviewed and approved each appeal.
+4. **Measure on their own denials.** Label a sample of the clinic's past denials and outcomes, then track time per denial and overturn rate against how they work today.
+5. **More payers and policies,** one at a time, each with its own labeled cases.
+
 ## Run it locally
 
-Python 3 and Node are needed. These commands are for Windows; on macOS or Linux, use `.venv/bin/python`.
+Python 3 and Node are needed. These commands are for macOS and Linux; on Windows, use `.venv/Scripts/python` instead of `.venv/bin/python`.
 
 Set up and run the tests. They make no model calls, and the database tests skip unless `CDH_TEST_DATABASE_URL` is set.
 
 ```
-python -m venv .venv
-.venv/Scripts/python -m pip install "anthropic>=2.17.0" "psycopg[binary]>=3.2" "fastapi>=0.165" "uvicorn>=0.55" "pytest>=8"
-.venv/Scripts/python -m pytest
+python3 -m venv .venv
+.venv/bin/python -m pip install "anthropic>=2.17.0" "psycopg[binary]>=3.2" "fastapi>=0.165" "uvicorn>=0.55" "pytest>=8"
+.venv/bin/python -m pytest
 npm --prefix frontend install
 npm --prefix frontend test
 ```
@@ -97,8 +115,8 @@ npm --prefix frontend run record-walkthrough
 The full app, with the review screen on the API, needs Postgres (for example Neon) and the settings in `.env.example`. Copy that file to `.env`, then:
 
 ```
-.venv/Scripts/python scripts/load_db.py
-.venv/Scripts/python -m uvicorn backend.api:app
+.venv/bin/python scripts/load_db.py
+.venv/bin/python -m uvicorn backend.api:app
 npm --prefix frontend run dev
 ```
 
@@ -115,7 +133,3 @@ scripts/     Database loader, decision and repeatability runs, replay export
 tests/       pytest: deadline rules, prose check, decision, storage, API, eval
 KICKOFF.md   Project brief
 ```
-
-## Résumé bullet
-
-"Built a claim-denial review app (Claude API, FastAPI, Postgres) that links each appeal recommendation to payer policy and synthetic case records, flags missing documentation, and chose the expected next action in 12 of 13 held-out cases, citing the labeled evidence in 9 of 13."
