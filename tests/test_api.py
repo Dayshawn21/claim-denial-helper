@@ -430,3 +430,68 @@ def test_saved_appeal_citing_no_fields_rebuilds_blocked():
     assert review["outcome"] == "blocked" and review["status"] == "blocked"
     assert review["reason"] == "No draft generated: no field ids were cited"
     assert review["facts"] == []
+
+
+def _empty_icd10_case():
+    # A synthetic DEV-A whose claim lists no diagnosis codes. Never a held-out case.
+    case = load_case("DEV-A")
+    case["claim"]["claim.icd10"]["value"] = []
+    return case
+
+
+def _stored_blank_fact_review(status="draft", passed=True):
+    # A review saved before empty values rendered "none listed".
+    return {"outcome": "correction_note", "status": status, "action": "correct",
+            "criterion_id": None, "field_ids": ["claim.icd10", "claim.lines"],
+            "facts": [{"ref": "claim.icd10", "text": "Diagnosis codes on claim: ."},
+                      {"ref": "claim.lines", "text": "Saved CPT text, kept as saved."}],
+            "prose": "Add the diagnosis codes and submit the claim again.", "question": None,
+            "check": {"passed": passed, "mismatches": [] if passed else
+                      [{"where": "prose", "kind": "duration", "text": "8 weeks"}]}}
+
+
+def test_stored_blank_fact_for_an_empty_value_reads_none_listed():
+    stored = _stored_blank_fact_review()
+    review, source = api.run_review({**correction_run(), "review": stored},
+                                    _empty_icd10_case(), in_effect("DEV-A"), CODES)
+    assert source == "stored"
+    assert review["facts"] == [
+        {"ref": "claim.icd10", "text": "Diagnosis codes on claim: none listed."},
+        {"ref": "claim.lines", "text": "Saved CPT text, kept as saved."}]
+    assert review["check"] == {"passed": True, "mismatches": []}
+    assert stored["facts"][0]["text"] == "Diagnosis codes on claim: ."  # not written back
+
+
+def test_stored_fact_for_a_non_empty_value_is_never_rendered_again():
+    stored = {**_stored_blank_fact_review(),
+              "facts": [{"ref": "claim.icd10", "text": "Saved diagnosis text."}]}
+    review, _ = api.run_review({**correction_run(), "review": stored},
+                               load_case("DEV-A"), in_effect("DEV-A"), CODES)
+    assert review["facts"] == stored["facts"]
+
+
+@pytest.mark.parametrize("status,passed", [("approved", True), ("blocked", False),
+                                           ("draft", False)])
+def test_approved_or_failed_review_keeps_its_saved_facts(status, passed):
+    stored = _stored_blank_fact_review(status=status, passed=passed)
+    review, _ = api.run_review({**correction_run(), "review": stored},
+                               _empty_icd10_case(), in_effect("DEV-A"), CODES)
+    assert review["facts"] == stored["facts"] and review["check"] == stored["check"]
+
+
+def test_stored_question_on_an_empty_field_refreshes_its_fact_and_question():
+    # Both refreshes on one stored draft: the blank fact and the old question.
+    stored = {**_stored_question_review(), "field_ids": ["claim.icd10"],
+              "facts": [{"ref": "claim.icd10", "text": "Diagnosis codes on claim: ."}]}
+    case = _empty_icd10_case()
+    review, source = api.run_review({**correction_run(), "review": stored}, case,
+                                    in_effect("DEV-A"), CODES)
+    criterion = api.find_criterion("L39240.CI.1.c", in_effect("DEV-A"), CODES)
+    assert source == "stored"
+    assert review["facts"] == [
+        {"ref": "claim.icd10", "text": "Diagnosis codes on claim: none listed."}]
+    assert review["question"] == api.documentation_question(case, criterion,
+                                                            ["claim.icd10"], CODES)
+    assert review["question"] != stored["question"]
+    assert review["check"] == {"passed": True, "mismatches": []}
+    assert stored["facts"][0]["text"] == "Diagnosis codes on claim: ."  # not written back

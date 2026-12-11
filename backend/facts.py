@@ -40,12 +40,23 @@ def _dict(v: dict) -> str:
         return f"CPT {v['cpt']}, {units}{mod_part}, billed {_money(v['billed'])}"
     parts = []
     for k, item in v.items():
-        text = f"({_dict(item)})" if isinstance(item, dict) else render_value(item)
+        text = (f"({_dict(item)})" if isinstance(item, dict) and item
+                else render_value(item))
         parts.append(f"{k.replace('_', ' ')}: {text}")
     return ", ".join(parts)
 
 
+EMPTY_VALUE = "none listed"
+
+
+def is_empty_value(v) -> bool:
+    """A documented value with nothing in it, such as a claim with no diagnosis codes."""
+    return v == [] or v == {} or v == ""
+
+
 def render_value(v) -> str:
+    if is_empty_value(v):
+        return EMPTY_VALUE
     if isinstance(v, dict):
         return _dict(v)
     if isinstance(v, list):
@@ -132,7 +143,7 @@ def render_facts(case: dict, criterion: dict | None, field_ids: list[str]) -> li
     facts = [criterion_fact(criterion)] if criterion else []
     for fid in field_ids:
         f = fields[fid]
-        if fid == "rec.conservative_care" and _documented(f):
+        if fid == "rec.conservative_care" and _documented(f) and not is_empty_value(f["value"]):
             facts += _care_facts(f, computed["conservative_care_duration_days"]["value"])
         else:
             facts.append(_field_fact(fid, f))
