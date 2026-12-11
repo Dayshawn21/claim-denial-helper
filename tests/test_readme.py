@@ -1,7 +1,7 @@
-"""The README's pitch, results and résumé bullet stay tied to their sources.
+"""The README's pitch and results, and the résumé bullet, stay tied to their sources.
 
 The pitch comes from KICKOFF.md word for word. The results table, the counts, the
-misses and the numbers in the résumé bullet come from the one committed held-out
+misses and the numbers in the résumé bullet (docs/resume-bullet.md) come from the one committed held-out
 report, eval/heldout-results.md. Nothing here hard-codes a count.
 """
 
@@ -83,12 +83,12 @@ def test_every_miss_is_listed(readme, report):
         assert line in readme_lines, f"miss missing: {line}"
 
 
-def test_resume_bullet_has_the_real_numbers(readme, kickoff, report):
+def test_resume_bullet_has_the_real_numbers(kickoff, report):
     template = re.search(r'^## Résumé bullet.*\n"(.+)"$', kickoff, re.M).group(1)
     action, evidence = _counts(report)
     filled = template.replace("[X of Y]", action).replace("[Z of Y]", evidence)
     assert "[" not in filled
-    body = _section(readme, "Résumé bullet")
+    body = _section(_read("docs/resume-bullet.md"), "Résumé bullet")
     assert filled in body
     assert "[" not in body
 
