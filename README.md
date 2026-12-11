@@ -46,7 +46,10 @@ The report's prompt fingerprint is a hash of the raw file on a Windows checkout.
 
 A 56-second tour of the public replay. It is silent, with captions.
 
-https://github.com/user-attachments/assets/843034c2-f1ef-4506-a0a5-53884d01d9c7
+
+https://github.com/user-attachments/assets/bd852053-2bd6-4616-b077-acde4254a92f
+
+
 
 ## What it does
 
