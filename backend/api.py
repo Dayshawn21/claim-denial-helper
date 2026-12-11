@@ -23,7 +23,9 @@ from pydantic import BaseModel
 
 from backend import db, intake
 from backend.decision import MAX_PROSE_CHARS, decide_case
-from backend.decision_context import DATA, load_codes, load_policy, policy_in_effect
+from backend.decision_context import (DATA, case_fields, load_codes, load_policy,
+                                     policy_in_effect)
+from backend.facts import is_empty_value, render_facts
 from backend.env import PROJECT_ROOT, load_env
 from backend.llm import call_model
 from backend.responsibility import responsibility
@@ -104,11 +106,13 @@ def run_review(doc: dict, case: dict | None, policy: list[dict],
 def _current_code_text(review: dict, case: dict | None, policy: list[dict],
                        codes: dict | None) -> dict:
     """A stored review with its code-written parts recomputed from the case: the
-    deadline, and a documentation question with its prose check. Neither is written by
-    the model, so a rule fixed since the run was saved shows on old runs too. Facts,
-    prose, outcome and status are returned as saved; nothing is written back. A part
-    that cannot be recomputed, a question whose check would fail, and the question and
-    check of a review whose saved check failed all stay as saved."""
+    deadline, a documentation question with its prose check, and the facts for cited
+    fields whose documented value is empty. None is written by the model, so a rule
+    fixed since the run was saved shows on old runs too. Other facts, prose, outcome and
+    status are returned as saved; nothing is written back. A part that cannot be
+    recomputed, a question or fact whose check would fail, and the facts, question and
+    check of a review whose saved check failed, or of a fact on a review that is not a
+    draft, all stay as saved."""
     if case is None:
         return review
     out = dict(review)
@@ -120,18 +124,50 @@ def _current_code_text(review: dict, case: dict | None, policy: list[dict],
     # keeps its question and its failed check with the mismatches, as saved.
     saved_check = review.get("check")
     check_passed = isinstance(saved_check, dict) and saved_check.get("passed") is True
+    if check_passed and review.get("status") == "draft":
+        try:
+            facts = _empty_value_facts(review, case)
+            if facts is not None:
+                criterion = find_criterion(review["criterion_id"], policy, codes or {})
+                result = recheck({**out, "facts": facts, "question": out.get("question")},
+                                 case, criterion)
+                if result["passed"]:
+                    out.update(facts=facts, check=result)
+        except (KeyError, ValueError, TypeError, AttributeError):
+            pass
     if (review.get("outcome") == "documentation_question" and check_passed
             and review.get("status") != "blocked"):
         try:
             criterion = find_criterion(review["criterion_id"], policy, codes or {})
             question = documentation_question(case, criterion, review["field_ids"],
                                               codes or {})
-            result = recheck({**review, "question": question}, case, criterion)
+            result = recheck({**out, "question": question}, case, criterion)
         except (KeyError, ValueError, TypeError, AttributeError):
             return out
         if result["passed"]:
             out.update(question=question, check=result)
     return out
+
+
+def _empty_value_facts(review: dict, case: dict) -> list | None:
+    """The saved facts with each fact for a cited field whose documented value is empty
+    rendered again ("none listed"); every other fact as saved. None when nothing changes.
+    Only these are rendered again: a fact for a dict value would come back with the
+    database's key order, not the saved one."""
+    facts, cited = review.get("facts"), review.get("field_ids")
+    if not isinstance(facts, list) or not isinstance(cited, list):
+        return None
+    fields = case_fields(case)
+    out, changed = [], False
+    for saved in facts:
+        fact = saved
+        ref = saved.get("ref") if isinstance(saved, dict) else None
+        field = fields.get(ref) if isinstance(ref, str) and ref in cited else None
+        if field and field.get("documented") and is_empty_value(field.get("value")):
+            fact = next(f for f in render_facts(case, None, [ref]) if f["ref"] == ref)
+            changed = changed or fact != saved
+        out.append(fact)
+    return out if changed else None
 
 
 def _policy_for(conn, case: dict | None) -> list[dict]:

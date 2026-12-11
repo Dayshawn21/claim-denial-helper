@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from backend.decision_context import DATA, case_fields, load_case, load_policy
-from backend.facts import criterion_fact, duration_text, render_facts
+from backend.facts import criterion_fact, duration_text, render_facts, render_value
 
 DEV_A = load_case("DEV-A")
 DEV_B = load_case("DEV-B")
@@ -120,3 +120,39 @@ def test_every_field_of_every_seeded_case_renders(path: Path):
     ids = list(case_fields(case))
     facts = render_facts(case, None, ids)
     assert all(f["text"] for f in facts)
+
+
+@pytest.mark.parametrize("empty", [[], {}, ""])
+def test_an_empty_value_renders_none_listed(empty):
+    assert render_value(empty) == "none listed"
+    assert render_value({"modality": "PT", "notes": empty}) == "modality: PT, notes: none listed"
+
+
+def test_a_documented_empty_diagnosis_list_reads_none_listed():
+    # A synthetic DEV-A whose claim lists no diagnosis codes. Never a held-out case.
+    case = load_case("DEV-A")
+    case["claim"]["claim.icd10"]["value"] = []
+    facts = render_facts(case, None, ["claim.icd10"])
+    assert facts == [{"ref": "claim.icd10", "text": "Diagnosis codes on claim: none listed."}]
+
+
+def test_an_undocumented_field_still_reads_not_documented():
+    case = load_case("DEV-A")
+    case["claim"]["claim.icd10"].update(documented=False, value=None)
+    assert render_facts(case, None, ["claim.icd10"])[0]["text"] == (
+        "Diagnosis codes on claim: not documented in the record.")
+
+
+def test_falsy_values_that_are_not_empty_still_render():
+    assert render_value(0) == "0" and render_value(False) == "no"
+    assert render_value(0.0) == "0.0"
+
+
+
+def test_a_documented_empty_care_list_reads_none_listed():
+    # An empty care list gets one "none listed" fact, not zero facts.
+    case = load_case("DEV-A")
+    case["record"]["rec.conservative_care"]["value"] = []
+    facts = render_facts(case, None, ["rec.conservative_care"])
+    assert [f["ref"] for f in facts] == ["rec.conservative_care"]
+    assert facts[0]["text"].startswith("Noninvasive conservative care: none listed")
