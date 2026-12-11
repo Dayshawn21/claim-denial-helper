@@ -222,6 +222,11 @@ code {
   line-height: 1.2;
 }
 
+.run-head {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 .run-head h1 {
   display: flex;
   flex-direction: column;
