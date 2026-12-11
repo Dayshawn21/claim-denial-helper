@@ -2,6 +2,8 @@
 
 Claim Denial Helper helps billing staff decide whether to correct a claim, gather documentation, or appeal. It shows the evidence behind that decision and drafts an appeal for human review when the record supports one.
 
+**Live demo: [claim-denial-helper.vercel.app](https://claim-denial-helper.vercel.app)** (replays saved runs; nothing calls the model)
+
 All patient and case data in this repository is synthetic. There is no real PHI anywhere: not in the repo, the database, the logs or the demo.
 
 ## Results
