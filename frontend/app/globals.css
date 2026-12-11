@@ -222,7 +222,8 @@ code {
   line-height: 1.2;
 }
 
-.page-head.intro {
+.page-head.intro,
+.run-head {
   flex-direction: column;
   align-items: flex-start;
 }
