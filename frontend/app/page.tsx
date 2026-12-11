@@ -22,9 +22,11 @@ export default async function CasePickerPage() {
     runs.kind === "ok" ? runs.data : [],
   );
 
+  const exampleRunId = rows.find((r) => r.case.case_id === EXAMPLE_CASE)?.newest?.id;
+
   return (
     <>
-      <PageHead />
+      <PageHead exampleRunId={exampleRunId} />
       {rows.length === 0 ? (
         <p className="notice">No cases loaded.</p>
       ) : (
@@ -103,14 +105,30 @@ export default async function CasePickerPage() {
   );
 }
 
-function PageHead() {
+// The case the intro points to first: the remittance rules out an appeal, so the
+// right move is to correct the claim, which shows the tool is not an appeal generator.
+const EXAMPLE_CASE = "HO-12";
+
+function PageHead({ exampleRunId }: { exampleRunId?: number }) {
   return (
-    <div className="page-head">
-      <h1>Pick a case</h1>
+    <div className="page-head intro">
+      <h1>Should billing staff correct this claim, gather documentation, or appeal?</h1>
       <p className="muted">
-        Synthetic CO-50 denials. Each case opens its newest saved run: a decision made earlier
-        and stored, with the model, effort and cost it took. Nothing here runs the model.
+        Each case is a synthetic Medicare claim for an epidural steroid injection, denied under
+        one coverage policy (LCD L39240). The tool picks one of those three next steps, shows the
+        remittance and medical-record evidence behind it, and leaves any appeal as a draft for a
+        person to review. These are saved runs: nothing here calls the model.
       </p>
+      {exampleRunId !== undefined ? (
+        <p>
+          New here? Start with{" "}
+          <Link href={`/runs/${exampleRunId}`} className="row-link">
+            {EXAMPLE_CASE}
+          </Link>
+          . The claim was rejected for a missing diagnosis and can&rsquo;t be appealed, so the tool
+          says to correct it and resubmit.
+        </p>
+      ) : null}
     </div>
   );
 }

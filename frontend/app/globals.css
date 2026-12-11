@@ -222,9 +222,14 @@ code {
   line-height: 1.2;
 }
 
+.page-head.intro,
 .run-head {
   flex-direction: column;
   align-items: flex-start;
+}
+
+.page-head.intro p {
+  max-width: 68ch;
 }
 
 .run-head h1 {

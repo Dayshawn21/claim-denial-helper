@@ -22,7 +22,7 @@ export const SHOTS = [
     path: "/",
     action: "view",
     caption:
-      "Public replay of saved runs. Pick a synthetic CO-50 denial. No free text, and nothing runs the model live.",
+      "Should billing staff correct the claim, gather documentation, or appeal? Saved runs on synthetic Medicare denials; nothing runs the model live.",
     seconds: 5,
   },
   {
