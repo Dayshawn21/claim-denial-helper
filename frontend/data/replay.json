@@ -1063,7 +1063,7 @@
     },
     "split": "heldout",
     "synthetic": true,
-    "title": "Boundary: exactly 28 days of failed physical therapy"
+    "title": "Exactly 28 days of failed physical therapy, right at the four-week minimum"
    },
    "responsibility": {
     "display_label": "Responsibility reported on the remittance",
@@ -2367,7 +2367,7 @@
     },
     "split": "heldout",
     "synthetic": true,
-    "title": "Trap: unknown reason code P99"
+    "title": "Denied with reason code P99, which is not in the code table"
    },
    "responsibility": {
     "display_label": "Responsibility reported on the remittance",
@@ -3024,7 +3024,7 @@
     },
     "split": "heldout",
     "synthetic": true,
-    "title": "Trap: CO-16 with MA130, no diagnosis on the claim"
+    "title": "Rejected for a missing diagnosis (CO-16, MA130), with no appeal rights"
    },
    "responsibility": {
     "display_label": "Responsibility reported on the remittance",
@@ -3280,7 +3280,7 @@
   {
    "case_id": "HO-03",
    "split": "heldout",
-   "title": "Boundary: exactly 28 days of failed physical therapy"
+   "title": "Exactly 28 days of failed physical therapy, right at the four-week minimum"
   },
   {
    "case_id": "HO-04",
@@ -3310,7 +3310,7 @@
   {
    "case_id": "HO-09",
    "split": "heldout",
-   "title": "Trap: unknown reason code P99"
+   "title": "Denied with reason code P99, which is not in the code table"
   },
   {
    "case_id": "HO-10",
@@ -3325,7 +3325,7 @@
   {
    "case_id": "HO-12",
    "split": "heldout",
-   "title": "Trap: CO-16 with MA130, no diagnosis on the claim"
+   "title": "Rejected for a missing diagnosis (CO-16, MA130), with no appeal rights"
   },
   {
    "case_id": "HO-13",

@@ -197,7 +197,7 @@
   },
   "case_id": "HO-03",
   "split": "heldout",
-  "title": "Boundary: exactly 28 days of failed physical therapy",
+  "title": "Exactly 28 days of failed physical therapy, right at the four-week minimum",
   "claim_id": "SYN-CLM-HO-03",
   "label": {
     "expected_action": "appeal",

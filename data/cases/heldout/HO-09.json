@@ -201,7 +201,7 @@
   },
   "case_id": "HO-09",
   "split": "heldout",
-  "title": "Trap: unknown reason code P99",
+  "title": "Denied with reason code P99, which is not in the code table",
   "claim_id": "SYN-CLM-HO-09",
   "label": {
     "expected_action": "gather",
