@@ -50,7 +50,7 @@ Name: "Claim Denial Helper". No logo, color or font is fixed.
 
 ## Evidence on Hand
 
-Seeded cases DEV-A, DEV-B and HO-01..HO-13 under `data/`; saved runs in the
+Seeded cases DEV-A, DEV-B and HO-01..HO-14 under `data/`; saved runs in the
 database. No testimonials, customers or metrics exist; do not invent any.
 
 ## Product Principles

@@ -122,6 +122,13 @@ def _pain_fact(fields: dict, pain: dict) -> Fact:
                     text=(f"{head}: not computable, {fields[onset_id]['label']} "
                           f"{fields[onset_id]['value']} is after {fields[dos_id]['label']} "
                           f"{fields[dos_id]['value']}."))
+    if pain.get("unreliable"):
+        onset = fields["rec.pain.onset_date"]
+        source = onset.get("source") or {}
+        return Fact(ref="derived.pain_duration_days",
+                    text=(f"{head}: not computable, {onset['label']} {onset['value']} comes "
+                          f"from a {source.get('document')} dated {source.get('date')}, "
+                          f"before that onset."))
     if pain["value"] is None:
         labels = " and ".join(fields[fid]["label"] for fid in pain["missing"])
         return Fact(ref="derived.pain_duration_days",

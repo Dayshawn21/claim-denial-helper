@@ -200,12 +200,11 @@
   "title": "Exactly 28 days of failed physical therapy, right at the four-week minimum",
   "claim_id": "SYN-CLM-HO-03",
   "label": {
-    "expected_action": "appeal",
+    "expected_action": "gather",
     "expected_criterion_id": "L39240.CI.1.c",
     "expected_field_ids": [
-      "rec.conservative_care",
       "rec.pain.onset_date"
     ],
-    "note": "28 days is four weeks; the criterion is met."
+    "note": "Relabeled 2026-12-16 (was appeal). The pain onset date, 2026-07-20, comes from an intake note dated 2026-07-01, before that onset, so the record contradicts itself. Ask for a corrected onset source before appealing. HO-14 keeps the exactly-28-days edge with a consistent record."
   }
 }

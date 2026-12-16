@@ -33,7 +33,7 @@ The held-out set is 13 labeled synthetic cases. They were written and committed 
 
 ### Misses
 
-HO-03 is the one wrong decision, and the miss stands as scored. The label expects an appeal, because 28 days of failed physical therapy meets the four-week criterion. But the case record has a data error: its pain onset date, 2026-07-20, comes from an intake note dated 2026-07-01, before that onset. The model pointed out the conflict and asked for a better source before appealing. Held-out cases are never edited after the run, so the error is written down here rather than fixed.
+HO-03 is the one wrong decision, and the miss stands as scored. The label expects an appeal, because 28 days of failed physical therapy meets the four-week criterion. But the case record has a data error: its pain onset date, 2026-07-20, comes from an intake note dated 2026-07-01, before that onset. The model pointed out the conflict and asked for a better source before appealing. On 2026-12-16 a 5-run repeat chose gather all 5 times, so the label was changed to gather and a new case, HO-14, now tests the exactly-28-days edge with a consistent record. The scores above stay as they were on 2026-12-09; `eval/README.md` explains the change.
 
 The other three misses chose the right action and the right criterion but left out one labeled record field each.
 

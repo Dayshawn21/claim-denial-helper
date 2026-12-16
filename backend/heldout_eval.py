@@ -19,8 +19,9 @@ from backend.pricing import max_call_cost
 from backend.repeatability import decision_key
 from scripts.decide import RUNS_DIR, save_run
 
-# The 13 labeled held-out cases committed with Feature 1; the eval is scored out of all 13.
-HELDOUT_IDS = tuple(f"HO-{n:02d}" for n in range(1, 14))
+# HO-01..HO-13 were committed with Feature 1; HO-14 was added on 2026-12-16 after the
+# one 2026-12-09 run (see eval/README.md). The eval is scored out of every case.
+HELDOUT_IDS = tuple(f"HO-{n:02d}" for n in range(1, 15))
 EFFORT = "high"
 RESULTS_PATH = PROJECT_ROOT / "eval" / "heldout-results.md"
 # Created before the first request, so a restart or a second launch cannot call again.
