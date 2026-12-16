@@ -7,8 +7,9 @@ from typing import TypedDict
 
 from backend.deadline import redetermination_deadline
 from backend.decision import (APPEAL_WITHOUT_RIGHTS, NO_DRAFT, Decision, appeal_problem,
-                              cited_fields_problem)
-from backend.decision_context import case_fields, load_codes, load_policy, no_appeal_codes
+                              cited_fields_problem, onset_problem)
+from backend.decision_context import (case_fields, load_codes, load_policy, no_appeal_codes,
+                                      onset_source_conflict)
 from backend.facts import Fact, render_facts
 from backend.prose_check import CheckResult, allowed_values, check
 
@@ -154,7 +155,9 @@ def build_review(decision: Decision, case: dict, *, policy: list[dict] | None = 
         return review
     problem = (appeal_problem(decision["action"], decision["criterion_id"],
                               no_appeal_codes(case_fields(case)))
-               or cited_fields_problem(decision["field_ids"]))
+               or cited_fields_problem(decision["field_ids"])
+               or onset_problem(decision["action"], decision["field_ids"] or [],
+                                onset_source_conflict(case_fields(case))))
     if problem:
         review.update(status="blocked", outcome="blocked", reason=NO_DRAFT + problem)
         return review

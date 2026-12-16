@@ -17,6 +17,9 @@ NO_DRAFT = "No draft generated: "
 APPEAL_NEEDS_CRITERION = "an appeal must cite a policy criterion"
 APPEAL_ON_CODE_RULE = "an appeal cannot rest on a code rule"
 APPEAL_WITHOUT_RIGHTS = "the remittance says the claim has no appeal rights ({codes})"
+ONSET_UNRELIABLE = ("the pain onset date ({onset_date}) comes from a {source_document} dated "
+                    "{source_date}, before that onset, so the decision must be gather citing "
+                    "rec.pain.onset_date")
 MAX_TOKENS = 16000
 # The prompt asks for two to four sentences. Longer prose is refused before the prose
 # check runs, whose duration pattern slows down on a long run of number words.
@@ -80,6 +83,17 @@ def appeal_problem(action: str, criterion_id: str | None,
     return None
 
 
+def onset_problem(action: str, field_ids: list[str], conflict: dict | None) -> str | None:
+    """When code found the onset's source note dated before the onset it reports, the
+    only valid decision is gather, citing the onset field. Code enforces this; the model
+    only sees the conflict as an `unreliable` pain duration."""
+    if conflict is None:
+        return None
+    if action == "gather" and conflict["field_id"] in field_ids:
+        return None
+    return ONSET_UNRELIABLE.format(**conflict)
+
+
 def cited_fields_problem(field_ids) -> str | None:
     """A decision must cite record fields as a non-empty list. Checked on the model's
     output and again when a saved run is rebuilt, since run files are imported as is."""
@@ -111,6 +125,9 @@ def parse_decision(text: str | None, ctx: dict) -> tuple[dict | None, str | None
     unknown = [f for f in fids if f not in ctx["allowed_field_ids"]]
     if unknown:
         return None, f"unknown field ids {unknown}"
+    problem = onset_problem(data["action"], fids, ctx.get("onset_conflict"))
+    if problem:
+        return None, problem
     if not isinstance(data["prose"], str) or not data["prose"].strip():
         return None, "the prose was empty"
     if len(data["prose"].strip()) > MAX_PROSE_CHARS:

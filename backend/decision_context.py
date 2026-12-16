@@ -66,12 +66,30 @@ def policy_in_effect(chunks: list[dict], date_of_service: date) -> list[dict]:
     return [c for c in chunks if active(c)]
 
 
+def onset_source_conflict(fields: dict) -> dict | None:
+    """The pain onset date when its source note is dated before that onset: a note cannot
+    record pain that had not started yet, so the onset is unreliable. A note dated on or
+    after the onset is normal. None when there is no conflict or nothing to compare."""
+    onset = _documented_date(fields, "rec.pain.onset_date")
+    source = (fields.get("rec.pain.onset_date") or {}).get("source") or {}
+    if not onset or not source.get("date"):
+        return None
+    noted = date.fromisoformat(source["date"])
+    if noted >= onset:
+        return None
+    return {"field_id": "rec.pain.onset_date", "onset_date": onset.isoformat(),
+            "source_document": source.get("document"), "source_date": noted.isoformat()}
+
+
 def derived(fields: dict) -> dict:
     """Durations in whole days (end minus start), or null with the missing field ids,
-    or null with `reversed` (start id, end id) when the end comes before the start."""
+    or null with `reversed` (start id, end id) when the end comes before the start, or
+    null with `unreliable` (the onset id) when the onset's source note predates it."""
     dos = _documented_date(fields, "claim.date_of_service")
     onset = _documented_date(fields, "rec.pain.onset_date")
-    if dos and onset and dos < onset:
+    if onset_source_conflict(fields):
+        pain = {"value": None, "unreliable": ["rec.pain.onset_date"]}
+    elif dos and onset and dos < onset:
         pain = {"value": None, "reversed": ["rec.pain.onset_date", "claim.date_of_service"]}
     elif dos and onset:
         pain = {"value": (dos - onset).days,
@@ -178,4 +196,5 @@ def build_context(case: dict, chunks: list[dict], codes: dict) -> dict:
     return {"model_input": model_input, "date_of_service": dos,
             "has_lcd": any(c["source_type"] == "LCD" for c in policy),
             "allowed_criterion_ids": allowed_criteria, "allowed_field_ids": list(fields),
-            "no_appeal_codes": no_appeal_codes(fields)}
+            "no_appeal_codes": no_appeal_codes(fields),
+            "onset_conflict": onset_source_conflict(fields)}

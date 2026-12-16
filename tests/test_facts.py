@@ -98,6 +98,7 @@ def test_duration_text_refuses_a_negative_count(days):
 def test_onset_after_date_of_service_renders_as_inconsistent():
     case = json.loads(json.dumps(DEV_A))
     case["record"]["rec.pain.onset_date"]["value"] = "2026-09-08"
+    case["record"]["rec.pain.onset_date"]["source"]["date"] = "2026-09-08"
     fact = render_facts(case, None, ["rec.pain.onset_date"])[-1]
     assert fact["text"] == ("Pain duration on the date of service 2026-09-01: not computable, "
                             "Pain onset date 2026-09-08 is after Date of service 2026-09-01.")

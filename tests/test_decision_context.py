@@ -143,6 +143,7 @@ def test_held_out_model_input_carries_no_label(case_id):
 def test_onset_after_date_of_service_is_reversed_not_negative():
     fields = copy.deepcopy(case_fields(DEV_A))
     fields["rec.pain.onset_date"]["value"] = "2026-09-08"
+    fields["rec.pain.onset_date"]["source"]["date"] = "2026-09-08"  # keep the note consistent
     assert derived(fields)["pain_duration_days"] == {
         "value": None, "reversed": ["rec.pain.onset_date", "claim.date_of_service"]}
 
@@ -150,6 +151,7 @@ def test_onset_after_date_of_service_is_reversed_not_negative():
 def test_same_day_pain_duration_is_zero():
     fields = copy.deepcopy(case_fields(DEV_A))
     fields["rec.pain.onset_date"]["value"] = "2026-09-01"
+    fields["rec.pain.onset_date"]["source"]["date"] = "2026-09-01"  # keep the note consistent
     assert derived(fields)["pain_duration_days"]["value"] == 0
 
 

@@ -19,6 +19,13 @@ blind the way HO-01..HO-13 were.
 
 `heldout-results.md` stays as it was scored on 2026-12-09, against the old HO-03 label.
 
+After the relabel, 3 more HO-03 runs chose gather twice and appeal once, so the rule
+moved into code: when the onset's source note is dated before the onset it reports,
+`backend.decision_context.onset_source_conflict` flags it, the pain duration comes back
+`unreliable`, and any decision other than gather citing `rec.pain.onset_date` is
+refused. That added one sentence to the decision prompt, so the prompt fingerprint
+changed too.
+
 ## Its prompt fingerprint is a raw-file hash
 
 The report's "Decision prompt sha256" is `a3077da6…1147`. It was taken from the

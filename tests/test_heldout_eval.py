@@ -217,7 +217,7 @@ def test_the_five_dollar_cap_is_refused_and_names_the_cap_needed(paths, monkeypa
     [reason] = out["refused"]
     assert fake.n == 0
     assert "14 held-out calls together could cost up to $5.4" in reason
-    assert "at least $5.77 today" in reason
+    assert "at least $5.78 today" in reason
 
 
 def test_the_worst_case_is_the_sum_of_what_each_call_reserves():
