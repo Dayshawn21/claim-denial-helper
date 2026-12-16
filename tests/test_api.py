@@ -318,7 +318,7 @@ def test_list_cases_by_split(client):
     assert [c["case_id"] for c in all_cases] == sorted(c["case_id"] for c in all_cases)
     assert set(all_cases[0]) == {"case_id", "split", "title"}
     assert [c["case_id"] for c in client.get("/cases?split=dev").json()] == ["DEV-A", "DEV-B"]
-    assert len(client.get("/cases?split=heldout").json()) == 13
+    assert len(client.get("/cases?split=heldout").json()) == 14
     assert client.get("/cases?split=x").status_code == 422
 
 

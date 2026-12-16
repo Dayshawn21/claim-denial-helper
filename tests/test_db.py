@@ -94,7 +94,7 @@ def test_seed_loads_and_reloads_the_same(conn):
     assert db.load_seed(conn) == expected
     assert db.get_case(conn, "DEV-A") == read(DATA / "cases" / "dev" / "DEV-A.json")
     assert [c["case_id"] for c in db.list_cases(conn, "dev")] == ["DEV-A", "DEV-B"]
-    assert len(db.list_cases(conn, "heldout")) == 13 and len(db.list_cases(conn)) == 15
+    assert len(db.list_cases(conn, "heldout")) == 14 and len(db.list_cases(conn)) == 16
     payer = read(DATA / "payer" / "original_medicare.json")
     assert db.get_payer_rule(conn, payer["payer_id"]) == payer
     assert db.get_code_table(conn) == read(DATA / "codes" / "carc_rarc.json")

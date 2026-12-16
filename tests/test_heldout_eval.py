@@ -148,12 +148,12 @@ def paths(tmp_path, monkeypatch):
 def test_a_full_run_saves_every_run_and_writes_the_table(paths):
     fake = FakeCall()
     out = he.run_eval(call=fake, now_fn=Clock(), **paths)
-    assert fake.n == 13 and len(he.HELDOUT_IDS) == 13
-    assert (out["total"], out["action_ok"], out["evidence_ok"]) == (13, 13, 13)
-    assert len(list(paths["runs_dir"].glob("HO-*.json"))) == 13
+    assert fake.n == 14 and len(he.HELDOUT_IDS) == 14
+    assert (out["total"], out["action_ok"], out["evidence_ok"]) == (14, 14, 14)
+    assert len(list(paths["runs_dir"].glob("HO-*.json"))) == 14
     text = paths["results_path"].read_text(encoding="utf-8")
-    assert "- Expected action chosen: 13 of 13" in text and text.rstrip().endswith("None.")
-    assert "Cost: $0.5200." in text and "Model: claude-opus-5-5." in text
+    assert "- Expected action chosen: 14 of 14" in text and text.rstrip().endswith("None.")
+    assert "Cost: $0.5600." in text and "Model: claude-opus-5-5." in text
 
 
 def test_a_wrong_answer_is_a_scored_miss_not_a_stop(paths):
@@ -163,7 +163,7 @@ def test_a_wrong_answer_is_a_scored_miss_not_a_stop(paths):
     refused = CallResult(outcome="refused", text=None, reason="Refused.", log_entry={})
     fake = FakeCall({0: wrong, 1: refused})
     out = he.run_eval(call=fake, now_fn=Clock(), **paths)
-    assert fake.n == 13 and (out["action_ok"], out["evidence_ok"]) == (11, 11)
+    assert fake.n == 14 and (out["action_ok"], out["evidence_ok"]) == (12, 12)
     misses = paths["results_path"].read_text(encoding="utf-8").split("## Misses")[1]
     assert "HO-01 (missed action and evidence)" in misses
     assert "HO-02 (missed action and evidence): expected appeal / L39240.CI.1.c, got no " \
@@ -216,8 +216,8 @@ def test_the_five_dollar_cap_is_refused_and_names_the_cap_needed(paths, monkeypa
     out = he.run_eval(call=fake, now_fn=Clock(), **paths)
     [reason] = out["refused"]
     assert fake.n == 0
-    assert "13 held-out calls together could cost up to $5.0" in reason
-    assert "at least $5.38 today" in reason
+    assert "14 held-out calls together could cost up to $5.4" in reason
+    assert "at least $5.77 today" in reason
 
 
 def test_the_worst_case_is_the_sum_of_what_each_call_reserves():
@@ -227,8 +227,8 @@ def test_the_worst_case_is_the_sum_of_what_each_call_reserves():
     sizes = he.worst_case_bytes()
     each = sum(max_call_cost(MODEL, b, MAX_TOKENS) for b in sizes)
     together = max_call_cost(MODEL, sum(sizes), MAX_TOKENS * len(sizes))
-    assert len(sizes) == 13 and together == pytest.approx(each)
-    assert 4.9 < together < 5.2
+    assert len(sizes) == 14 and together == pytest.approx(each)
+    assert 5.3 < together < 5.6
 
 
 def test_an_unset_cap_refuses(paths, monkeypatch):
@@ -283,12 +283,12 @@ def _case_dir(tmp_path, drop=(), extra=()):
 
 
 @pytest.mark.parametrize("drop, extra, named", [
-    (("HO-13",), (), "missing HO-13"),
-    ((), ("HO-14",), "unexpected HO-14"),
+    (("HO-14",), (), "missing HO-14"),
+    ((), ("HO-15",), "unexpected HO-15"),
     (("HO-02",), ("HO-2",), "missing HO-02; unexpected HO-2"),
     ((), ("EXTRA-01",), "unexpected EXTRA-01"),
 ])
-def test_the_case_set_must_be_exactly_ho_01_to_ho_13(paths, tmp_path, drop, extra, named):
+def test_the_case_set_must_be_exactly_ho_01_to_ho_14(paths, tmp_path, drop, extra, named):
     fake = FakeCall()
     out = he.run_eval(call=fake, now_fn=Clock(), case_dir=_case_dir(tmp_path, drop, extra),
                       **paths)
@@ -323,7 +323,7 @@ def test_every_call_uses_the_log_preflight_checked(paths, tmp_path, monkeypatch)
                         cache_read_input_tokens=0, iterations=None))
     client = NS(beta=NS(messages=NS(create=lambda **_: reply)))
     out = he.run_eval(call=partial(call_model, client=client), now_fn=Clock(), **paths)
-    assert out["total"] == 13
+    assert out["total"] == 14
     logged = paths["log_path"].read_text(encoding="utf-8").splitlines()
-    assert len(logged) == 1 + 13
+    assert len(logged) == 1 + 14
     assert len(default_log.read_text(encoding="utf-8").splitlines()) == 1
